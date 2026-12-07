@@ -1,0 +1,17 @@
+name: Karl-Anthony Towns to New York (Oct 2024)
+saison: "2024-25"
+state_source: unverified
+team_a: NYK
+team_b: MIN
+players_a:
+  - name: Julius Randle
+    cap_hit: 28939680
+  - name: Donte DiVincenzo
+    cap_hit: 11445000
+  - name: Keita Bates-Diop
+    cap_hit: 2654644
+players_b:
+  - name: Karl-Anthony Towns
+    cap_hit: 49205800
+expected_verdict: NON
+notes: "NYK sort 43 039 324 $ pour 49 205 800 $ entrants (écart ~6,17 M$ sous contrainte apron)."

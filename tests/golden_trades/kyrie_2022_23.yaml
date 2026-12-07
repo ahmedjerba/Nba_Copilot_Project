@@ -1,0 +1,16 @@
+name: Kyrie Irving to Dallas (Feb 2023)
+saison: "2022-23"
+state_source: unverified
+team_a: DAL
+team_b: BKN
+players_a:
+  - name: Spencer Dinwiddie
+    cap_hit: 20200000
+  - name: Dorian Finney-Smith
+    cap_hit: 12400000
+players_b:
+  - name: Kyrie Irving
+    cap_hit: 36900000
+  - name: Markieff Morris
+    cap_hit: 1800000
+expected_verdict: OK

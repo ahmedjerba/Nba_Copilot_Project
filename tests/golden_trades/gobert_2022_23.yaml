@@ -1,0 +1,19 @@
+name: Rudy Gobert to Minnesota (Jul 2022)
+saison: "2022-23"
+state_source: unverified
+team_a: MIN
+team_b: UTA
+players_a:
+  - name: Malik Beasley
+    cap_hit: 15558035
+  - name: Patrick Beverley
+    cap_hit: 13000000
+  - name: Jarred Vanderbilt
+    cap_hit: 4374000
+  - name: Leandro Bolmaro
+    cap_hit: 2471160
+players_b:
+  - name: Rudy Gobert
+    cap_hit: 38172414
+expected_verdict: OK
+notes: "Walker Kessler était un droit de draft uniquement, exclu du salary matching."
