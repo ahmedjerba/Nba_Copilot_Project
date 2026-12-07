@@ -5,13 +5,24 @@ from psycopg2.extras import execute_values
 import yaml
 from datetime import date
 
-# --- Connexion ---
-conn = psycopg2.connect(
-    host="localhost", port=5432,
-    dbname="nba_copilot", user="nba_user", password="nba_pass"
-)
-
+import os
 from pathlib import Path
+from dotenv import load_dotenv
+
+load_dotenv(dotenv_path=Path(__file__).resolve().parent.parent / ".env")
+
+# --- Connexion ---
+_db_url = os.getenv("DB_URL")
+if _db_url:
+    conn = psycopg2.connect(_db_url)
+else:
+    conn = psycopg2.connect(
+        host=os.getenv("POSTGRES_HOST", "localhost"),
+        port=int(os.getenv("POSTGRES_PORT", "5432")),
+        dbname=os.getenv("POSTGRES_DB", "nba_copilot"),
+        user=os.getenv("POSTGRES_USER", "nba_user"),
+        password=os.getenv("POSTGRES_PASSWORD", "nba_pass"),
+    )
 
 # --- Chargement config ---
 config_path = Path(__file__).resolve().parent / 'config_features.yaml'
@@ -135,14 +146,19 @@ df['peak_distance'] = df['age_at_date'].apply(
 # ============================================================
 # SAISONS EXPERIENCE
 # ============================================================
-# Nombre de saisons jouées avant la saison courante
-saisons_order = ['2021-22','2022-23','2023-24','2024-25','2025-26']
+# Nombre de saisons jouées avant la saison courante (tri dynamique + déduplication par (player_id, saison))
+saisons_order = sorted(df['saison'].dropna().unique(), key=lambda s: int(str(s).split('-')[0]))
 saison_rank = {s: i for i, s in enumerate(saisons_order)}
 
 df['saison_rank'] = df['saison'].map(saison_rank)
-df = df.sort_values(['player_id','saison_rank'])
 
-df['saisons_experience'] = df.groupby('player_id').cumcount()
+df_season = (
+    df.sort_values(['player_id', 'saison_rank', 'poss'], ascending=[True, True, False])
+      .drop_duplicates(subset=['player_id', 'saison'], keep='first')
+      .copy()
+)
+df_season['saisons_experience'] = df_season.groupby('player_id').cumcount()
+df = df.merge(df_season[['player_id', 'saison', 'saisons_experience']], on=['player_id', 'saison'], how='left')
 
 # ============================================================
 # FEATURES DERIVEES
@@ -169,17 +185,25 @@ df['turnover_rate']   = df.apply(
 # ============================================================
 # FEATURES TEMPORELLES (trend consécutif N vs N-1)
 # ============================================================
-df = df.sort_values(['player_id','saison_rank'])
+# Calculé au niveau (player_id, saison) pour éviter les doublons sur joueurs transférés
+df_season_trend = (
+    df.sort_values(['player_id', 'saison_rank', 'poss'], ascending=[True, True, False])
+      .drop_duplicates(subset=['player_id', 'saison'], keep='first')
+      .sort_values(['player_id', 'saison_rank'])
+      .copy()
+)
 
-# Ne calculer le trend que si la saison précédente est immédiatement consécutive (N - 1)
-df['prev_saison_rank'] = df.groupby('player_id')['saison_rank'].shift(1)
-df['is_consecutive'] = (df['saison_rank'] - df['prev_saison_rank']) == 1
+df_season_trend['prev_saison_rank'] = df_season_trend.groupby('player_id')['saison_rank'].shift(1)
+df_season_trend['is_consecutive'] = (df_season_trend['saison_rank'] - df_season_trend['prev_saison_rank']) == 1
 
-raw_trend_pts = df.groupby('player_id')['pts_per100_shrunk'].diff()
-raw_trend_pie = df.groupby('player_id')['pie'].diff()
+raw_trend_pts = df_season_trend.groupby('player_id')['pts_per100_shrunk'].diff()
+raw_trend_pie = df_season_trend.groupby('player_id')['pie'].diff()
 
-df['trend_pts'] = np.where(df['is_consecutive'], raw_trend_pts, None)
-df['trend_pie'] = np.where(df['is_consecutive'], raw_trend_pie, None)
+df_season_trend['trend_pts'] = np.where(df_season_trend['is_consecutive'], raw_trend_pts, None)
+df_season_trend['trend_pie'] = np.where(df_season_trend['is_consecutive'], raw_trend_pie, None)
+
+df = df.merge(df_season_trend[['player_id', 'saison', 'trend_pts', 'trend_pie']], on=['player_id', 'saison'], how='left')
+df = df.sort_values(['player_id', 'saison_rank'])
 
 # ============================================================
 # INSERTION EN BASE

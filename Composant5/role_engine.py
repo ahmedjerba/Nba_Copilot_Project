@@ -8,7 +8,10 @@ import pandas as pd
 from sqlalchemy import text
 from sklearn.preprocessing import RobustScaler
 from sklearn.metrics.pairwise import cosine_distances
-from umap import UMAP
+try:
+    from umap import UMAP
+except ImportError:
+    UMAP = None
 import hdbscan
 from hdbscan import all_points_membership_vectors
 
@@ -58,11 +61,12 @@ ASSIGNED_SECONDARY_THRESHOLD = 0.15
 OUTLIER_LABEL     = -1
 OUTLIER_ARCHETYPE = "unclassified"
 
-UMAP_PATH      = Path("models/c5_umap.pkl")
-CLUSTERER_PATH = Path("models/c5_clusterer.pkl")
-SCALER_PATH    = Path("models/c5_role_scaler.pkl")
-NAMES_PATH     = Path("models/c5_archetype_names.pkl")
-CENTROIDS_PATH = Path("models/c5_cluster_centroids.pkl")
+_MODELS_DIR    = Path(__file__).resolve().parent / "models"
+UMAP_PATH      = _MODELS_DIR / "c5_umap.pkl"
+CLUSTERER_PATH = _MODELS_DIR / "c5_clusterer.pkl"
+SCALER_PATH    = _MODELS_DIR / "c5_role_scaler.pkl"
+NAMES_PATH     = _MODELS_DIR / "c5_archetype_names.pkl"
+CENTROIDS_PATH = _MODELS_DIR / "c5_cluster_centroids.pkl"
 
 
 # ──────────────────────────────────────────────────────────────────

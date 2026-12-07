@@ -92,7 +92,7 @@ pkl_path = save_model(
     model=beta_model,
     fe_flags=fe_flags,
     num_features=num_cols,
-    mae_oos=mae_gb,
+    mae_oos=metrics_oos["mae_dollars"],
     version="market_v2"
 )
 print(f"\n[4] Modèle enregistré avec succès : {pkl_path}")

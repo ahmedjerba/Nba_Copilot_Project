@@ -5,12 +5,12 @@
 
 import numpy as np
 import pandas as pd
-from sqlalchemy import create_engine, text
+from sqlalchemy import bindparam, create_engine, text
 
-from Composant3.Valorisation.config import DB_URL, FEATURE_VERSION, SALARY_CAP
-from Composant3.Valorisation.feature_engineering import build_features
-from Composant3.Valorisation.model_registry import load_model
-from Composant3.schemas import (
+from .Valorisation.config import DB_URL, FEATURE_VERSION, SALARY_CAP
+from .Valorisation.feature_engineering import build_features
+from .Valorisation.model_registry import load_model
+from .schemas import (
     PlayerValueRequest,
     PlayerValueResponse,
     FacteurExplicatif,
@@ -21,10 +21,23 @@ CAP_PCT_MAX        = 0.30   # au-dessus → contrat max / superstar
 CAP_PCT_LOW        = 0.05   # en-dessous → bas salaire / 454545
 CAP_PCT_TWOWAY     = 0.001  # en-dessous → two-way
 
-# ── Chargement du modèle de production au démarrage ───────────────────────────
-_payload_market = load_model(version="market_v2")
-_model_market   = _payload_market["model"]
-_flags_market   = _payload_market["fe_flags"]
+# ── Singletons paresseux (modèle + engine DB) ─────────────────────────────────
+_engine = None
+_payload_market = None
+
+
+def _get_engine():
+    global _engine
+    if _engine is None:
+        _engine = create_engine(DB_URL, pool_pre_ping=True)
+    return _engine
+
+
+def _get_market_model():
+    global _payload_market
+    if _payload_market is None:
+        _payload_market = load_model(version="market_v2")
+    return _payload_market["model"], _payload_market["fe_flags"]
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -42,7 +55,7 @@ def get_player_value(
         - Modèle market_v2 entraîné sur les 4 saisons historiques avec 45 features épurées
         - Évaluation de tous les profils (titulaires, rookies, vétérans, superstars)
     """
-    engine = create_engine(DB_URL)
+    engine = _get_engine()
 
     with engine.connect() as conn:
         season_df = pd.read_sql(text("""
@@ -92,8 +105,7 @@ def get_player_value(
     )
 
     # ── Routing et contextualisation selon contrat ────────────────────────
-    model_a_utiliser = _model_market
-    flags_a_utiliser = _flags_market
+    model_a_utiliser, flags_a_utiliser = _get_market_model()
     avertissement    = None
 
     if contract_df.empty:
@@ -109,6 +121,7 @@ def get_player_value(
         elif cap_hit_pct > CAP_PCT_MAX:
             avertissement = f"Contrat Max / Supermax ({cap_hit_pct:.1%} du cap) — valorisation sportive marchande pure."
 
+    model_a_utiliser, flags_a_utiliser = _get_market_model()
     # ── Feature engineering (correction déballage à 4 valeurs) ─────────────
     season_fe, _, _, _ = build_features(season_df, **flags_a_utiliser)
     player_fe = season_fe[season_fe["player_id"] == player_id].copy()
@@ -227,7 +240,7 @@ def get_bulk_valuations(
         _log.warning("get_bulk_valuations : salary_cap inconnu pour %s", saison)
         return {pid: None for pid in player_ids}
 
-    engine_db = create_engine(DB_URL)
+    engine_db = _get_engine()
 
     try:
         with engine_db.connect() as conn:
@@ -243,20 +256,22 @@ def get_bulk_valuations(
 
             # ── 2. Contrats de tous les joueurs d'un coup ─────────────────────
             if not season_df.empty:
-                pids_str = ",".join(str(p) for p in player_ids)
-                contracts_df = pd.read_sql(text(f"""
+                stmt = text("""
                     SELECT player_id, cap_hit
                     FROM   contracts
-                    WHERE  player_id IN ({pids_str})
+                    WHERE  player_id IN :player_ids
                     AND    saison    = :saison
-                """), conn, params={"saison": saison})
+                """).bindparams(bindparam("player_ids", expanding=True))
+                contracts_df = pd.read_sql(
+                    stmt,
+                    conn,
+                    params={"player_ids": [int(p) for p in player_ids], "saison": saison},
+                )
             else:
                 contracts_df = pd.DataFrame(columns=["player_id", "cap_hit"])
     except Exception as exc:
         _log.error("get_bulk_valuations : erreur DB — %s", exc)
         return {pid: None for pid in player_ids}
-    finally:
-        engine_db.dispose()
 
     if season_df.empty:
         _log.warning(
@@ -285,6 +300,7 @@ def get_bulk_valuations(
         axis=1
     )
 
+    _model_market, _flags_market = _get_market_model()
     try:
         season_fe_market, _, _, _ = build_features(season_df, **_flags_market)
     except Exception as exc:

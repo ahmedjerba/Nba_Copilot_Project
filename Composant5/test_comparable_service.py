@@ -8,8 +8,8 @@ if sys.stdout.encoding and sys.stdout.encoding.lower() not in ("utf-8", "utf8"):
         pass
 
 from sqlalchemy import create_engine
-from config import DB_URL
-from comparable_service import find, ComparableRequest, ComparableMode
+from .config import DB_URL
+from .comparable_service import find, ComparableRequest, ComparableMode
 
 engine = create_engine(DB_URL)
 

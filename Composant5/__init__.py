@@ -5,7 +5,7 @@ Expose les fonctions publiques à C6 (Agent LLM).
 """
 
 # ── Comparable Service (point d'entrée principal) ──────────────────
-from comparable_service import (
+from .comparable_service import (
     find,
     ComparableRequest,
     ComparableResponse,
@@ -16,7 +16,7 @@ from comparable_service import (
 )
 
 # ── Role Engine ────────────────────────────────────────────────────
-from role_engine import (
+from .role_engine import (
     build_and_save_roles,
     predict_archetype,
     get_player_archetype,
@@ -26,14 +26,14 @@ from role_engine import (
 )
 
 # ── Similarity ────────────────────────────────────────────────────
-from similarity import (
+from .similarity import (
     find_similar_players,
     find_historical_comparables,
     ComparableResult,
 )
 
 # ── Validator ─────────────────────────────────────────────────────
-from validator import (
+from .validator import (
     run_backtest,
     run_backtest_by_archetype,
     run_backtest_soft_vs_hard,

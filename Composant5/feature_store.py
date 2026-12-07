@@ -40,7 +40,7 @@ SIMILARITY_FEATURES = [
 
 VALID_TIERS = ["reliable", "replacement_level", "low_sample"]
 COMPARABLE_TIERS = ["reliable", "replacement_level"]
-SCALER_PATH = Path("models/c5_scalers.pkl")
+SCALER_PATH = Path(__file__).resolve().parent / "models" / "c5_scalers.pkl"
 
 
 # ------------------------------------------------------------------

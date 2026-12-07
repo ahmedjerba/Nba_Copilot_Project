@@ -17,7 +17,7 @@ import logging
 import traceback
 from typing import Any, Optional
 
-from pydantic import BaseModel, Field, validator
+from pydantic import BaseModel, Field, field_validator
 
 from Composant4.engine import EngineResult, propose_moves
 from Composant4.ruleees import is_legal
@@ -61,7 +61,8 @@ class ProposeMovesInput(BaseModel):
     include_signs:  bool = Field(default=True,  description="Inclure les signatures")
     include_waives: bool = Field(default=True,  description="Inclure les libérations")
 
-    @validator("saison")
+    @field_validator("saison")
+    @classmethod
     def validate_saison(cls, v: str) -> str:
         parts = v.split("-")
         if len(parts) != 2:
@@ -96,7 +97,7 @@ class CheckMoveInput(BaseModel):
     salary_offer: Optional[int] = Field(default=None, ge=0)
     exception:    str           = Field(
         default="NONE",
-        description="NONE | MLE_NON_TAXPAYER | MLE_TAXPAYER | BI_ANNUAL | ROOM_MLE",
+        description="NONE | MLE_NON_TAXPAYER | MLE_TAXPAYER | BI_ANNUAL | MINI_MLE",
     )
     description:  str = Field(default="Move custom", max_length=500)
 
@@ -118,7 +119,8 @@ class CheckMoveInput(BaseModel):
         description="Delta de valeur estimé en $ (positif = gain)",
     )
 
-    @validator("move_type")
+    @field_validator("move_type")
+    @classmethod
     def validate_move_type(cls, v: str) -> str:
         v_lower = v.lower()
         valid = {m.value for m in MoveType}
@@ -126,7 +128,8 @@ class CheckMoveInput(BaseModel):
             raise ValueError(f"move_type invalide: '{v}'. Valeurs valides: {valid}")
         return v.lower()
 
-    @validator("exception")
+    @field_validator("exception")
+    @classmethod
     def validate_exception(cls, v: str) -> str:
         v_lower = v.lower()
         valid = {e.value for e in ExceptionType}
@@ -431,12 +434,28 @@ def tool_check_move(raw_input: dict[str, Any]) -> CheckMoveOutput:
                 years_remaining = d.get("years_remaining", 1),
             )
 
+        players_out = [_to_contract(p) for p in inp.players_out]
+        players_in  = [_to_contract(p) for p in inp.players_in]
+        if inp.move_type.lower() == "trade":
+            if not players_out and inp.salary_out > 0:
+                players_out = [Contract(
+                    player_id=0, player_name="Outgoing Salary",
+                    team_id=inp.team_id, saison=inp.saison,
+                    cap_hit=inp.salary_out, base_salary=inp.salary_out, years_remaining=1,
+                )]
+            if not players_in and inp.salary_in > 0:
+                players_in = [Contract(
+                    player_id=0, player_name="Incoming Salary",
+                    team_id=0, saison=inp.saison,
+                    cap_hit=inp.salary_in, base_salary=inp.salary_in, years_remaining=1,
+                )]
+
         # Reconstituer le Move
         move = Move(
             move_type    = MoveType(inp.move_type.lower()),
             team_id      = inp.team_id,
-            players_out  = [_to_contract(p) for p in inp.players_out],
-            players_in   = [_to_contract(p) for p in inp.players_in],
+            players_out  = players_out,
+            players_in   = players_in,
             salary_offer = inp.salary_offer or (inp.salary_in if inp.salary_in > 0 else None),
             exception    = ExceptionType(inp.exception.lower()),
             description  = inp.description,
@@ -580,7 +599,7 @@ CBA_TOOLS: dict[str, dict[str, Any]] = {
             "Propose les meilleurs moves CBA (trades, signatures, libérations) "
             "pour une équipe NBA donnée. Retourne les moves triés par value_delta."
         ),
-        "input_schema": ProposeMovesInput.schema(),
+        "input_schema": ProposeMovesInput.model_json_schema(),
     },
     "check_move": {
         "fn":          tool_check_move,
@@ -588,7 +607,7 @@ CBA_TOOLS: dict[str, dict[str, Any]] = {
             "Vérifie si un move CBA spécifique est légal selon les règles NBA 2025-26. "
             "Retourne le détail de chaque règle vérifiée."
         ),
-        "input_schema": CheckMoveInput.schema(),
+        "input_schema": CheckMoveInput.model_json_schema(),
     },
     "get_team_state": {
         "fn":          tool_get_team_state,
@@ -596,7 +615,7 @@ CBA_TOOLS: dict[str, dict[str, Any]] = {
             "Retourne l'état financier complet d'une équipe : cap hit, cap space, "
             "statut (under cap / taxpayer / apron), MLE disponible."
         ),
-        "input_schema": GetTeamStateInput.schema(),
+        "input_schema": GetTeamStateInput.model_json_schema(),
     },
 }
 

@@ -107,7 +107,11 @@ def check_trade_matching(state: TeamPayroll, move: Move, rules: dict) -> RuleRes
         )
 
     # Calcul du max recevable
-    if state.total_cap_hit <= cap:
+    second_apron = rules["thresholds"].get("second_apron")
+    if second_apron and state.total_cap_hit > second_apron:
+        max_receivable = salary_out
+        rule_label = f"au-dessus du second apron (max = 100% salary_out = {salary_out:,}$)"
+    elif state.total_cap_hit <= cap:
         cap_space = cap - state.total_cap_hit
         # En CBA, une équipe sous le cap peut soit absorber directement dans son cap space,
         # soit utiliser le matching standard à 125% + 100k

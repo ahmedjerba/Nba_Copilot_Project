@@ -93,9 +93,9 @@ class DraftPick(BaseModel):
     estimated_value : valorisation réelle depuis pick_values.yaml,
     utilisée uniquement par l'agent pour évaluer la qualité du trade.
     """
-    year          : int
+    year          : int = 2026
     round         : PickRound
-    team_origin   : str                     # abbreviation ex: "IND", "NYK"
+    team_origin   : str = "OWN"             # abbreviation ex: "IND", "NYK"
     protection    : str | None = None       # ex: "top-10 protected", "top-5 protected"
 
     # CBA matching → toujours 0

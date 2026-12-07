@@ -115,15 +115,16 @@ sql_payrolls = """
         CROSS JOIN (SELECT DISTINCT saison FROM contracts) s
     ),
     contract_teams AS (
-        SELECT
+        SELECT DISTINCT ON (c.player_id, c.saison)
             c.player_id,
             c.saison,
-            COALESCE(ps.team_id, p.team_id) AS team_id,
+            COALESCE(p.team_id, ps.team_id) AS team_id,
             c.cap_hit,
             c.base_salary
         FROM contracts c
         JOIN players p ON p.player_id = c.player_id
         LEFT JOIN player_stats ps ON ps.player_id = c.player_id AND ps.saison = c.saison
+        ORDER BY c.player_id, c.saison, ps.poss DESC NULLS LAST
     ),
     computed_payrolls AS (
         SELECT

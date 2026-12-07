@@ -6,7 +6,7 @@ from sqlalchemy import text
 from dataclasses import dataclass
 from typing import Optional
 
-from similarity import find_historical_comparables
+from .similarity import find_historical_comparables
 
 # ──────────────────────────────────────────────────────────────────
 # Config

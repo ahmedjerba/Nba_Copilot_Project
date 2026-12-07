@@ -7,40 +7,35 @@ from typing import Optional
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.engine import Engine
 
-from similarity import find_similar_players, find_historical_comparables, ComparableResult
+from .similarity import find_similar_players, find_historical_comparables, ComparableResult
 
 # ──────────────────────────────────────────────────────────────────
 # Confidence par archétype (issu de validator.py)
 # ──────────────────────────────────────────────────────────────────
 ARCHETYPE_CONFIDENCE = {
-    "franchise_player"  : "high",
-    "superstar"         : "high",
-    "star_fading"       : "high",
-    "3and_d_wing"       : "high",
-    "3and_d_specialist" : "high",
-    "scoring_big"       : "high",
-    "spot_up_shooter"   : "high",
-    "shot_blocker"      : "high",
-    "rim_protector"     : "medium",
-    "declining_vet"     : "medium",
-    "physical_big"      : "medium",
-    "unclassified"      : "medium",
-    "solid_rotation"    : "medium",
-    "ascending_wing"    : "medium",
-    "declining_star"    : "medium",
-    "fringe_rotation"   : "low",
-    "raw_prospect"      : "low",
-    "developmental_big" : "low",
-    "replacement_level" : "low",
+    "mvp_offensive_engine"           : "high",
+    "elite_shotmaker_scorer"         : "high",
+    "primary_playmaker_creator"      : "high",
+    "two_way_unicorn_big"            : "high",
+    "defensive_anchor_rim_protector" : "high",
+    "three_and_d_wing"               : "high",
+    "spot_up_spacer"                 : "high",
+    "offensive_glass_interior_big"   : "medium",
+    "ball_hawk_playmaker"            : "medium",
+    "slashing_foul_drawer"           : "medium",
+    "microwave_volume_shooter"       : "medium",
+    "perimeter_scoring_wing"         : "medium",
+    "connector_playmaking_forward"   : "medium",
+    "secondary_bench_handler"        : "medium",
+    "low_usage_replacement_wing"     : "low",
+    "developmental_perimeter_wing"   : "low",
 }
 
 CONFIDENCE_WARNINGS = {
-    "replacement_level" : "Profil trop variable — comparables non fiables (-77% vs baseline).",
-    "developmental_big" : "Profil en construction — trop peu de membres, comparables indicatifs seulement.",
-    "fringe_rotation"   : "Opportunités imprévisibles — comparables quasi équivalents à la baseline.",
-    "raw_prospect"      : "Trajectoire binaire — comparables indicatifs seulement.",
-    "solid_rotation"    : "Profil stable à court terme mais dégradation sur N+3.",
-    "declining_star"    : "Déclin non linéaire — comparables à interpréter avec prudence.",
+    "low_usage_replacement_wing"     : "Profil à faible usage — comparables moins stables sur le long terme.",
+    "developmental_perimeter_wing"   : "Profil en développement — comparables indicatifs seulement.",
+    "microwave_volume_shooter"       : "Volume offensif variable selon le contexte d'équipe.",
+    "secondary_bench_handler"        : "Rôle de rotation dépendant du temps de jeu.",
 }
 
 
