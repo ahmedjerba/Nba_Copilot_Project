@@ -530,19 +530,19 @@ def tool_get_team_state(raw_input: dict[str, Any]) -> TeamStateOutput:
 
         cap    = thres["salary_cap"]
         tax    = thres["luxury_tax"]
-        apron1 = thres.get("first_apron", 0)
-        apron2 = thres.get("second_apron", 0)
+        apron1 = thres.get("first_apron")
+        apron2 = thres.get("second_apron")
         hit    = state.total_cap_hit
 
         cap_space    = cap    - hit
         tax_space    = tax    - hit
-        apron1_space = apron1 - hit
-        apron2_space = apron2 - hit
+        apron1_space = (apron1 - hit) if apron1 is not None else 0
+        apron2_space = (apron2 - hit) if apron2 is not None else 0
 
         # Statut de l'équipe
-        if hit > apron2:
+        if apron2 is not None and hit > apron2:
             status = "apron2"
-        elif hit > apron1:
+        elif apron1 is not None and hit > apron1:
             status = "apron1"
         elif hit > tax:
             status = "taxpayer"
@@ -552,7 +552,7 @@ def tool_get_team_state(raw_input: dict[str, Any]) -> TeamStateOutput:
             status = "under_cap"
 
         # MLE disponible
-        if hit > apron1:
+        if apron1 is not None and hit > apron1:
             mle_available = "Aucun (apron 1 dépassé)"
         elif hit >= tax:
             mle_available = f"MLE taxpayer ({rules['exceptions']['mle_taxpayer']:,}$)"
