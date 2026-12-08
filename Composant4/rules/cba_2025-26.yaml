@@ -21,8 +21,17 @@ exceptions:
 
 trade_matching:
   pct_above:           0.25        # stable jusqu'en 2029
-  flat_bonus:        100_000       # stable jusqu'en 2029
-  above_cap_threshold: 5_000_000   # stable jusqu'en 2029
+  flat_bonus:        250_000       # CBA 2023-29
+  above_cap_threshold: 8_527_000   # source : Hoops Rumors, janvier 2026
+  above_apron1_pct:    1.00
+  under_apron1_tiers:
+    tier1_max:     8_527_000       # source : Hoops Rumors, janvier 2026
+    tier1_pct:          2.00
+    tier1_flat:      250_000
+    tier2_max:    33_108_000       # source : Hoops Rumors, janvier 2026
+    tier2_flat:    8_527_000
+    tier3_pct:          1.25
+    tier3_flat:      250_000
 
 apron1_restrictions:
   no_mle_non_taxpayer: true
