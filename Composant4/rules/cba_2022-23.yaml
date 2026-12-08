@@ -20,6 +20,16 @@ trade_matching:
   pct_above:          0.25
   flat_bonus:       100_000
   above_cap_threshold: 5_000_000
+  taxpayer_pct:       1.25
+  taxpayer_flat:    100_000
+  non_taxpayer_tiers:
+    tier1_max:    6_533_333
+    tier1_pct:         1.75
+    tier1_flat:     100_000
+    tier2_max:   19_600_000
+    tier2_flat:   5_000_000
+    tier3_pct:         1.25
+    tier3_flat:     100_000
 
 apron1_restrictions:  null
 apron2_restrictions:  null

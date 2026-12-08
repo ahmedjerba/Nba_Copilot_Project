@@ -74,22 +74,64 @@ def check_salary_cap(state: TeamPayroll, move: Move, rules: dict) -> RuleResult:
 # Règle 2 — Trade Matching
 # ---------------------------------------------------------------------------
 
+def compute_max_receivable(state: TeamPayroll, salary_out: int, rules: dict) -> tuple[int | None, str]:
+    """
+    Calcule le salaire maximal recevable selon les tranches du YAML CBA de la saison.
+    Retourne (None, raison) si les seuils ne sont pas vérifiés dans le YAML.
+    """
+    thr = rules["thresholds"]
+    tm = rules.get("trade_matching", {})
+    cap = thr["salary_cap"]
+    tax = thr["luxury_tax"]
+    first_apron = thr.get("first_apron")
+    pct = tm.get("pct_above", 0.25)
+    flat = tm.get("flat_bonus", 100_000)
+
+    if state.total_cap_hit <= cap:
+        cap_space = cap - state.total_cap_hit
+        matching_limit = int(salary_out * (1 + pct)) + flat
+        max_rec = max(salary_out + cap_space, matching_limit)
+        return max_rec, f"sous le cap (max absorption cap space/matching = {max_rec:,}$)"
+
+    if first_apron is not None and state.total_cap_hit > first_apron:
+        above_apron1_pct = tm.get("above_apron1_pct")
+        if above_apron1_pct is None:
+            return None, "Seuil above_apron1_pct non vérifié dans le YAML"
+        max_rec = int(salary_out * above_apron1_pct)
+        if above_apron1_pct <= 1.0:
+            return max_rec, f"reçu <= envoyé au-dessus du premier apron (max = {max_rec:,}$)"
+        return max_rec, f"au-dessus du premier apron ({above_apron1_pct:.0%}, max = {max_rec:,}$)"
+
+    if "under_apron1_tiers" in tm:
+        t = tm["under_apron1_tiers"]
+        if salary_out <= t["tier1_max"]:
+            return int(salary_out * t["tier1_pct"]) + t["tier1_flat"], "tranche 1 sous premier apron"
+        if salary_out <= t["tier2_max"]:
+            return salary_out + t["tier2_flat"], "tranche 2 sous premier apron"
+        return int(salary_out * t["tier3_pct"]) + t["tier3_flat"], "tranche 3 sous premier apron"
+
+    if "non_taxpayer_tiers" in tm and "taxpayer_pct" in tm:
+        if state.total_cap_hit > tax:
+            return int(salary_out * tm["taxpayer_pct"]) + tm["taxpayer_flat"], "contribuable (au-dessus de la tax line)"
+        t = tm["non_taxpayer_tiers"]
+        if salary_out <= t["tier1_max"]:
+            return int(salary_out * t["tier1_pct"]) + t["tier1_flat"], "non-contribuable tranche 1"
+        if salary_out <= t["tier2_max"]:
+            return salary_out + t["tier2_flat"], "non-contribuable tranche 2"
+        return int(salary_out * t["tier3_pct"]) + t["tier3_flat"], "non-contribuable tranche 3"
+
+    return None, "Tranches de salary matching non vérifiées dans le YAML pour cette saison"
+
+
 def check_trade_matching(state: TeamPayroll, move: Move, rules: dict) -> RuleResult:
     """
-    Règle CBA trade matching :
-    - Équipe SOUS le cap  : peut recevoir jusqu'à salary_out * 1.25 + 100k$
-    - Équipe AU-DESSUS    : peut recevoir jusqu'à salary_out + 5M$
+    Règle CBA trade matching par tranches selon la saison.
     Les picks ne comptent PAS dans le matching.
     """
     RULE = "check_trade_matching"
 
     if move.move_type != MoveType.TRADE:
         return _ok(RULE, "Non applicable — pas un trade")
-
-    cap        = rules["thresholds"]["salary_cap"]
-    pct        = rules["trade_matching"]["pct_above"]           # 0.25
-    flat       = rules["trade_matching"]["flat_bonus"]           # 100_000
-    above_flat = rules["trade_matching"]["above_cap_threshold"]  # 5_000_000
 
     salary_out = move.salary_out
     salary_in  = move.salary_in
@@ -106,21 +148,9 @@ def check_trade_matching(state: TeamPayroll, move: Move, rules: dict) -> RuleRes
             f"{len(in_teams)} franchises différentes. Ils doivent provenir de la même équipe."
         )
 
-    # Calcul du max recevable
-    second_apron = rules["thresholds"].get("second_apron")
-    if second_apron and state.total_cap_hit > second_apron:
-        max_receivable = salary_out
-        rule_label = f"au-dessus du second apron (max = 100% salary_out = {salary_out:,}$)"
-    elif state.total_cap_hit <= cap:
-        cap_space = cap - state.total_cap_hit
-        # En CBA, une équipe sous le cap peut soit absorber directement dans son cap space,
-        # soit utiliser le matching standard à 125% + 100k
-        matching_limit = int(salary_out * (1 + pct)) + flat
-        max_receivable = max(salary_out + cap_space, matching_limit)
-        rule_label = f"sous le cap (max absorption cap space/matching = {max_receivable:,}$)"
-    else:
-        max_receivable = salary_out + above_flat
-        rule_label = f"au-dessus du cap (max = salary_out + {above_flat:,}$)"
+    max_receivable, rule_label = compute_max_receivable(state, salary_out, rules)
+    if max_receivable is None:
+        return _fail(RULE, f"NON_VERIFIE: {rule_label}")
 
     if salary_in > max_receivable:
         return _fail(
