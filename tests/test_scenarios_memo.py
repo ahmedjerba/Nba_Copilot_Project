@@ -87,8 +87,9 @@ def test_negative_control_memo_displays_non_and_rule():
         },
     })
     memo = render_deterministic_memo(facts)
-    assert "Verdict global : NON" in memo
+    assert "Verdict global : Illégal (NON)" in memo
     assert "check_trade_matching" in memo
+    
 
 
 def test_compare_two_scenarios():
