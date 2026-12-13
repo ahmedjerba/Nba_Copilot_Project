@@ -101,14 +101,14 @@ def _get_git_hash() -> str:
         return "unknown"
 
 
-def _fmt_dist(threshold: int | None, cap_val: int, label: str = "") -> str:
+def _fmt_dist(threshold: int | None, cap_val: int, label: str = "seuil") -> str:
     if threshold is None:
         return "non applicable"
     diff = int(threshold) - cap_val
     m_val = abs(diff) / 1_000_000.0
     if diff >= 0:
-        return f"en dessous de {label} de {m_val:.2f} M$ ({diff:,} $)"
-    return f"au-dessus de {label} de {m_val:.2f} M$ ({diff:,} $)"
+        return f"en dessous ({label}) de {m_val:.2f} M$"
+    return f"au-dessus ({label}) de {m_val:.2f} M$"
 
 
 def build_facts(scenario: dict[str, Any], is_cpsat: bool = False) -> MemoFacts:

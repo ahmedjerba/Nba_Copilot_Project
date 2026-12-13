@@ -19,6 +19,7 @@ NBA_TEAMS = [
 ]
 
 st.title("📊 Mon équipe — Cap Sheet Pluriannuel")
+st.info("Données : saison 2025-26 (instantané)")
 
 col1, col2 = st.columns([1, 1])
 team = col1.selectbox("Franchise", NBA_TEAMS, index=NBA_TEAMS.index("DEN"))

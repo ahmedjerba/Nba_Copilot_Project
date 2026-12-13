@@ -74,14 +74,21 @@ def render_deterministic_memo(facts: MemoFacts, summary_text: Optional[str] = No
         else f"- Statut : {facts.risk_status}"
     )
     open_questions: list[str] = []
-    if facts.picks_out or facts.picks_in:
+    if facts.picks_out:
         open_questions.append(
-            f"Tours de draft non évalués par le modèle : l'avantage apparent de {ta.team_name} ou {tb.team_name} peut être surestimé."
+            f"{ta.team_name} envoie des tours non évalués : son avantage apparent est surestimé."
+        )
+    if facts.picks_in:
+        open_questions.append(
+            f"{tb.team_name} envoie des tours non évalués : son avantage apparent est surestimé."
         )
     if "non vérifiée" in facts.state_source_label:
         open_questions.append("État salarial des équipes issu d'une fixture non vérifiée.")
     if facts.saison != "2025-26":
         open_questions.append("Valeurs marchandes historiques non datées du jour exact du trade.")
+    for p in facts.players_a + facts.players_b:
+        if p.salary >= 38_000_000:
+            open_questions.append(f"{p.player_name} proche du salaire maximum : plafond de marché applicable.")
     oq_lines = "\n".join(f"- {q}" for q in open_questions) if open_questions else "- Aucune question ouverte majeure."
 
     # Sensibilité Δ surplus par joueur
@@ -143,7 +150,7 @@ Règles non modélisées :
 
 9. TRAÇABILITÉ
 - Mémo généré le : {facts.generated_at}
-- Rosters et contrats arrêtés au : 2026-04-01 (des transferts ultérieurs peuvent manquer)
+- Rosters et contrats arrêtés au : 2026-04-01 (saison 2025-26 terminée — mode bac à sable)
 - Données : {facts.data_season_label}
 - État des équipes : {facts.state_source_label}
 - Fichier CBA YAML : {facts.cba_yaml_file}

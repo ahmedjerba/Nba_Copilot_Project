@@ -13,6 +13,7 @@ API_URL = os.getenv("NBA_COPILOT_API_URL", "http://localhost:8000")
 st.session_state.setdefault("api_url", API_URL)
 
 st.title("🏀 NBA Front-Office Copilot")
+st.info("Données : saison 2025-26 (instantané)")
 st.markdown(
     """
 Bienvenue dans l'interface de décision Front-Office. Utilisez le menu latéral pour naviguer :

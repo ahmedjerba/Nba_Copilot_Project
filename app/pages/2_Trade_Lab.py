@@ -19,6 +19,7 @@ NBA_TEAMS = [
 ]
 
 st.title("⚖️ Trade Lab")
+st.info("Données : saison 2025-26 (instantané)")
 saison = st.selectbox("Saison", ["2025-26", "2024-25"], index=0)
 
 
@@ -119,3 +120,30 @@ if eval_data:
                     st.info("Aucune alternative trouvée dans le pool CP-SAT.")
             except Exception as exc:
                 st.error(f"Erreur API /trades/fix : {exc}")
+
+    st.divider()
+    sc_name = st.text_input("Nom du scénario à sauvegarder", value=f"Trade {team_a} - {team_b} ({saison})")
+    if st.button("Enregistrer comme scénario"):
+        try:
+            create_r = httpx.post(
+                f"{API_URL}/scenarios",
+                json={
+                    "name": sc_name,
+                    "team_id": eval_data["team_a"]["team_id"],
+                    "saison": saison,
+                    "move_type": "trade",
+                    "payload": {
+                        "team_a": team_a,
+                        "team_b": team_b,
+                        "players_a": pids_a,
+                        "players_b": pids_b,
+                    },
+                },
+                timeout=10.0,
+            )
+            create_r.raise_for_status()
+            sc_id = create_r.json()["id"]
+            httpx.post(f"{API_URL}/scenarios/{sc_id}/evaluate", timeout=20.0)
+            st.success(f"Scénario #{sc_id} enregistré et évalué !")
+        except Exception as exc:
+            st.error(f"Erreur sauvegarde scénario : {exc}")

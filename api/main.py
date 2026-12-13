@@ -622,6 +622,27 @@ def evaluate_trade(payload: TradeEvaluateRequest):
     leg_a = evaluate_side_legality(tid_a, payload.saison, c4_a, c4_b, team_state_override=state_a_ovr)
     leg_b = evaluate_side_legality(tid_b, payload.saison, c4_b, c4_a, team_state_override=state_b_ovr)
 
+    # Validation d'appartenance (exemptée pour les fixtures)
+    if payload.state_source != "fixture":
+        eng = get_engine()
+        with eng.connect() as conn:
+            abbr_map = {
+                int(r[0]): str(r[1])
+                for r in conn.execute(text("SELECT team_id, abbreviation FROM teams")).fetchall()
+            }
+        for pid in payload.players_a:
+            db_tid = contracts_map.get(pid, {}).get("team_id")
+            if db_tid and int(db_tid) != tid_a:
+                pname = contracts_map.get(pid, {}).get("player_name", f"Player {pid}")
+                leg_a["verdict"] = "NON_VERIFIE"
+                leg_a["cba_rule"] = f"Joueur {pname} : équipe déclarée {abbr_map.get(tid_a, tid_a)}, équipe en base {abbr_map.get(int(db_tid), db_tid)}"
+        for pid in payload.players_b:
+            db_tid = contracts_map.get(pid, {}).get("team_id")
+            if db_tid and int(db_tid) != tid_b:
+                pname = contracts_map.get(pid, {}).get("player_name", f"Player {pid}")
+                leg_b["verdict"] = "NON_VERIFIE"
+                leg_b["cba_rule"] = f"Joueur {pname} : équipe déclarée {abbr_map.get(tid_b, tid_b)}, équipe en base {abbr_map.get(int(db_tid), db_tid)}"
+
     vals_a = [TradePlayerValuation(**v) for v in value_players_list(payload.players_a, contracts_map, payload.saison)]
     vals_b = [TradePlayerValuation(**v) for v in value_players_list(payload.players_b, contracts_map, payload.saison)]
 
