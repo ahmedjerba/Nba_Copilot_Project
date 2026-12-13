@@ -29,8 +29,8 @@ def test_api_move_check_legal_trade():
         "/moves/check",
         json={
             "team_id": 1610612743,
-            "saison": "2025-26",
-            "total_cap_hit": 180_000_000,
+            "saison": "2024-25",
+            "total_cap_hit": 150_000_000,
             "total_base_salary": 175_000_000,
             "nb_joueurs": 14,
             "move_type": "TRADE",

@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Response
 from sqlalchemy import text
 
 from Composant1 import SearchPlayersResponse, search_players
@@ -45,6 +45,8 @@ from api.schemas import (
     ExpiringContractItem,
     MoveCheckResponse,
     Scenario,
+    ScenarioCompareItem,
+    ScenarioCompareResponse,
     ScenarioCreate,
     ScenarioEvaluation,
     ScenarioUpdate,
@@ -60,6 +62,8 @@ from api.schemas import (
 )
 
 _MIGRATION_PATH = Path(__file__).resolve().parent / "migrations" / "001_create_scenarios.sql"
+_MIGRATION_002_PATH = Path(__file__).resolve().parent / "migrations" / "002_add_last_evaluation.sql"
+_MIGRATION_003_PATH = Path(__file__).resolve().parent / "migrations" / "003_data_snapshot_meta_and_overrides.sql"
 
 _BASE_RULES_NOT_MODELED = [
     "trade_exceptions_tpe",
@@ -71,10 +75,14 @@ _BASE_RULES_NOT_MODELED = [
 
 def _ensure_scenarios_table() -> None:
     try:
-        sql = _MIGRATION_PATH.read_text(encoding="utf-8")
+        sql1 = _MIGRATION_PATH.read_text(encoding="utf-8")
+        sql2 = _MIGRATION_002_PATH.read_text(encoding="utf-8")
+        sql3 = _MIGRATION_003_PATH.read_text(encoding="utf-8")
         engine = get_engine()
         with engine.begin() as conn:
-            conn.execute(text(sql))
+            conn.execute(text(sql1))
+            conn.execute(text(sql2))
+            conn.execute(text(sql3))
         logger.info("Table scenarios vérifiée/créée.")
     except Exception as exc:
         logger.warning("Migration scenarios ignorée au démarrage (%s)", exc)
@@ -250,7 +258,7 @@ def create_scenario(body: ScenarioCreate):
             text("""
                 INSERT INTO scenarios (name, team_id, saison, move_type, payload, notes)
                 VALUES (:name, :team_id, :saison, :move_type, CAST(:payload AS jsonb), :notes)
-                RETURNING id, name, team_id, saison, move_type, payload, notes, created_at, updated_at
+                RETURNING id, name, team_id, saison, move_type, payload, notes, last_evaluation, created_at, updated_at
             """),
             {
                 "name": body.name,
@@ -276,6 +284,57 @@ def list_scenarios(team_id: Optional[int] = None):
         else:
             rows = conn.execute(text("SELECT * FROM scenarios ORDER BY updated_at DESC")).mappings().all()
     return [Scenario(**dict(r)) for r in rows]
+
+
+@app.get("/scenarios/compare", response_model=ScenarioCompareResponse, tags=["Scénarios"])
+def compare_scenarios(ids: str = Query(..., description="IDs séparés par des virgules (2 à 3), ex: 1,2")):
+    id_list = [int(x.strip()) for x in ids.split(",") if x.strip().isdigit()]
+    if len(id_list) < 2 or len(id_list) > 3:
+        raise HTTPException(status_code=400, detail="Fournir 2 à 3 IDs de scénarios valides.")
+
+    items: list[ScenarioCompareItem] = []
+    for sid in id_list:
+        sc = get_scenario(sid)
+        ev = sc.last_evaluation
+        if not ev:
+            evaluate_scenario(sid)
+            sc = get_scenario(sid)
+            ev = sc.last_evaluation or {}
+
+        ta = ev.get("team_a", {})
+        tb = ev.get("team_b", {})
+        cap_proj = ev.get("cap_projection_first", {})
+        risks = ev.get("risks", [])
+
+        p_in = tb.get("players_out", [])
+        p_out = ta.get("players_out", [])
+        surplus_in = sum((p.get("surplus") or 0) for p in p_in)
+        surplus_out = sum((p.get("surplus") or 0) for p in p_out)
+        p10_sum = sum((p.get("p10_dollars") or 0) for p in p_in)
+        p90_sum = sum((p.get("p90_dollars") or 0) for p in p_in)
+
+        items.append(
+            ScenarioCompareItem(
+                scenario_id=sc.id,
+                name=sc.name,
+                saison=sc.saison,
+                verdict_team_a=ta.get("verdict", "NON_VERIFIE"),
+                verdict_team_b=tb.get("verdict", "NON_VERIFIE"),
+                cba_rule_a=ta.get("cba_rule", ""),
+                cba_rule_b=tb.get("cba_rule", ""),
+                cap_before_a=ta.get("cap_before"),
+                cap_after_a=ta.get("cap_after"),
+                distance_to_tax=cap_proj.get("distance_to_tax"),
+                distance_to_first_apron=cap_proj.get("distance_to_first_apron"),
+                distance_to_second_apron=cap_proj.get("distance_to_second_apron"),
+                net_surplus_a=surplus_in - surplus_out,
+                conservative_p10_sum=p10_sum,
+                conservative_p90_sum=p90_sum,
+                contract_years_committed=len(p_in),
+                risk_count=len(risks),
+            )
+        )
+    return ScenarioCompareResponse(scenarios=items, data_as_of=data_as_of_now())
 
 
 @app.get("/scenarios/{scenario_id}", response_model=Scenario, tags=["Scénarios"])
@@ -334,11 +393,68 @@ def delete_scenario(scenario_id: int):
 def evaluate_scenario(scenario_id: int):
     sc = get_scenario(scenario_id)
     move_payload = dict(sc.payload)
+
+    # Cas 1 : scénario Trade Lab complet (team_a, team_b, players_a, players_b)
+    if "team_b" in move_payload and ("players_a" in move_payload or "players_b" in move_payload):
+        req = TradeEvaluateRequest(
+            team_a=move_payload.get("team_a", sc.team_id),
+            team_b=move_payload["team_b"],
+            players_a=move_payload.get("players_a", []),
+            players_b=move_payload.get("players_b", []),
+            saison=sc.saison,
+            team_state_a=move_payload.get("team_state_a"),
+            team_state_b=move_payload.get("team_state_b"),
+            salary_overrides={int(k): int(v) for k, v in move_payload.get("salary_overrides", {}).items()},
+            state_source=move_payload.get("state_source", "db_snapshot"),
+        )
+        trade_res = evaluate_trade(req)
+        cap_proj = get_team_cap_projection(str(sc.team_id), base_saison=sc.saison, seasons=1)
+        cap_first = cap_proj.projections[0].model_dump() if cap_proj.projections else {}
+
+        risks = []
+        if sc.saison != DEFAULT_SAISON:
+            risk_status = "non évalué (saison historique)"
+        else:
+            from Composant6.risk_search import search_risk_news
+
+            for p in trade_res.team_a.players_out + trade_res.team_b.players_out:
+                try:
+                    r = search_risk_news(player_id=p.player_id, player_name=p.player_name)
+                    for f in r.flags:
+                        risks.append({"player_name": p.player_name, **f.model_dump()})
+                except Exception:
+                    pass
+            risk_status = f"signaux : {len(risks)} alerte(s)" if risks else "aucun signal trouvé"
+
+        snapshot = trade_res.model_dump()
+        snapshot["cap_projection_first"] = cap_first
+        snapshot["risks"] = risks
+        snapshot["risk_status"] = risk_status
+        snapshot["picks_out"] = move_payload.get("picks_out", [])
+        snapshot["picks_in"] = move_payload.get("picks_in", [])
+
+        engine = get_engine()
+        with engine.begin() as conn:
+            conn.execute(
+                text("UPDATE scenarios SET last_evaluation = CAST(:ev AS jsonb), updated_at = NOW() WHERE id = :id"),
+                {"ev": json.dumps(snapshot), "id": sc.id},
+            )
+
+        return ScenarioEvaluation(
+            scenario_id=sc.id,
+            verdict=trade_res.overall_verdict,
+            cba_rule=trade_res.team_a.cba_rule,
+            rules_not_modeled=trade_res.rules_not_modeled,
+            cap_hit_after=trade_res.team_a.cap_after,
+            cap_space_after=trade_res.team_a.cap_space_after,
+            value_delta=trade_res.team_b.total_value_out - trade_res.team_a.total_value_out,
+        )
+
+    # Cas 2 : scénario move simple (check_move)
     move_payload.setdefault("team_id", sc.team_id)
     move_payload.setdefault("saison", sc.saison)
     move_payload.setdefault("move_type", sc.move_type.upper())
 
-    # Complète automatiquement l'état salarial si absent du payload
     if "total_cap_hit" not in move_payload or "nb_joueurs" not in move_payload:
         state_out = tool_get_team_state({"team_id": sc.team_id, "saison": sc.saison})
         if state_out.success:
@@ -350,6 +466,19 @@ def evaluate_scenario(scenario_id: int):
     verdict, cba_rule, rules_not_modeled = _build_move_verdict(
         out, has_picks=bool(move_payload.get("picks_in") or move_payload.get("picks_out"))
     )
+    snapshot = {
+        "overall_verdict": verdict,
+        "cba_rule": cba_rule,
+        "rules_not_modeled": rules_not_modeled,
+        "data_as_of": data_as_of_now(),
+        "state_source": "db_snapshot",
+    }
+    engine = get_engine()
+    with engine.begin() as conn:
+        conn.execute(
+            text("UPDATE scenarios SET last_evaluation = CAST(:ev AS jsonb), updated_at = NOW() WHERE id = :id"),
+            {"ev": json.dumps(snapshot), "id": sc.id},
+        )
     return ScenarioEvaluation(
         scenario_id=sc.id,
         verdict=verdict,
@@ -473,7 +602,7 @@ def evaluate_trade(payload: TradeEvaluateRequest):
             {
                 "player_id": pid,
                 "player_name": contracts_map.get(pid, {}).get("player_name", f"Player {pid}"),
-                "team_id": contracts_map.get(pid, {}).get("team_id") or default_tid,
+                "team_id": default_tid if payload.state_source == "fixture" else (contracts_map.get(pid, {}).get("team_id") or default_tid),
                 "cap_hit": contracts_map.get(pid, {}).get("cap_hit", 0),
                 "base_salary": contracts_map.get(pid, {}).get("base_salary", 0),
                 "years_remaining": contracts_map.get(pid, {}).get("years_remaining", 1),
@@ -569,4 +698,30 @@ def fix_trade(payload: TradeFixRequest):
             "Optimisation CP-SAT limitée aux 50 plus gros salaires disponibles (Composant 4).",
         ],
         data_as_of=data_as_of_now(),
+    )
+
+
+@app.post("/scenarios/{scenario_id}/memo", tags=["Scénarios"])
+def export_scenario_memo(scenario_id: int):
+    sc = get_scenario(scenario_id)
+    if not sc.last_evaluation:
+        evaluate_scenario(scenario_id)
+        sc = get_scenario(scenario_id)
+
+    from api.memo import build_facts, render_deterministic_memo, render_memo_pdf
+    from api.memo.renderer import verdict_label
+
+    facts = build_facts(sc.model_dump())
+    memo_text = render_deterministic_memo(facts)
+    banner = (
+        f"Verdict : {verdict_label(facts.overall_verdict)} | "
+        f"Δ salaire : {facts.team_a.delta_salary:+,} $ | "
+        f"Δ valeur : {facts.team_a.delta_value:+,} $ | "
+        f"Limites : {len(facts.limits_fr)}"
+    )
+    pdf_bytes = render_memo_pdf(memo_text, title=f"Mémo — {sc.name}", banner=banner)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="memo_scenario_{scenario_id}.pdf"'},
     )

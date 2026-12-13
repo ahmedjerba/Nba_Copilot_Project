@@ -54,6 +54,7 @@ class Scenario(BaseModel):
     move_type: str
     payload: dict[str, Any] = Field(default_factory=dict)
     notes: Optional[str] = None
+    last_evaluation: Optional[dict[str, Any]] = None
     created_at: datetime
     updated_at: datetime
 
@@ -181,4 +182,30 @@ class TradeFixResponse(BaseModel):
     alternatives: list[TradeFixAlternative] = Field(default_factory=list)
     rules_not_modeled: list[str] = Field(default_factory=list)
     assumptions: list[str] = Field(default_factory=list)
+    data_as_of: str
+
+
+class ScenarioCompareItem(BaseModel):
+    scenario_id: int
+    name: str
+    saison: str
+    verdict_team_a: str
+    verdict_team_b: str
+    cba_rule_a: str
+    cba_rule_b: str
+    cap_before_a: Optional[int] = None
+    cap_after_a: Optional[int] = None
+    distance_to_tax: Optional[int] = None
+    distance_to_first_apron: Optional[int] = None
+    distance_to_second_apron: Optional[int] = None
+    net_surplus_a: Optional[int] = None
+    conservative_p10_sum: Optional[int] = None
+    conservative_p90_sum: Optional[int] = None
+    conservative_interval_label: str = "intervalle conservateur : hypothèse de corrélation parfaite"
+    contract_years_committed: int = 0
+    risk_count: int = 0
+
+
+class ScenarioCompareResponse(BaseModel):
+    scenarios: list[ScenarioCompareItem] = Field(default_factory=list)
     data_as_of: str

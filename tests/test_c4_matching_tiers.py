@@ -42,9 +42,13 @@ def test_2023_24_and_2024_25_tiers():
         assert compute_max_receivable(st_over, 40_000_000, rules)[0] == int(40_000_000 * apron1_pct)
 
 
-def test_2021_22_and_2025_26_unverified():
-    for saison in ("2021-22", "2025-26"):
-        rules = load_cba_rules(saison)
-        st = _state(160_000_000, saison)
-        max_rec, _ = compute_max_receivable(st, 20_000_000, rules)
-        assert max_rec is None
+def test_2021_22_unverified_and_2025_26_tiers():
+    rules_21 = load_cba_rules("2021-22")
+    st_21 = _state(160_000_000, "2021-22")
+    assert compute_max_receivable(st_21, 20_000_000, rules_21)[0] is None
+
+    rules_25 = load_cba_rules("2025-26")
+    st_under = _state(160_000_000, "2025-26")
+    assert compute_max_receivable(st_under, 8_527_000, rules_25)[0] == int(8_527_000 * 2.00) + 250_000
+    assert compute_max_receivable(st_under, 20_000_000, rules_25)[0] == 28_527_000
+    assert compute_max_receivable(st_under, 35_000_000, rules_25)[0] == int(35_000_000 * 1.25) + 250_000

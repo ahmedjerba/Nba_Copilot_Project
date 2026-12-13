@@ -118,6 +118,17 @@ def load_contracts_for_players(
             d["cap_hit"] = int(salary_overrides[pid])
             d["base_salary"] = int(salary_overrides[pid])
         out[pid] = d
+    if salary_overrides:
+        for pid, sal in salary_overrides.items():
+            if int(pid) not in out:
+                out[int(pid)] = {
+                    "player_id": int(pid),
+                    "player_name": f"Player {pid}",
+                    "team_id": None,
+                    "cap_hit": int(sal),
+                    "base_salary": int(sal),
+                    "years_remaining": 1,
+                }
     return out, assumptions
 
 
@@ -167,12 +178,15 @@ def evaluate_side_legality(
         cba_rule = chk.error or "Erreur de validation CBA"
     elif chk.status == "legal":
         verdict = "OK"
-        cba_rule = "CBA 2023-29 : toutes les règles modélisées sont respectées"
+        cba_rule = f"CBA {saison} (cba_{saison}.yaml) : toutes les règles modélisées sont respectées"
     elif chk.blocking_rule == "check_roster_size":
         # La taille du roster (min 14) n'est pas bloquante au moment du trade (14 jours pour compléter)
         verdict = "OK"
         cba_rule = "CBA : matching salarial respecté (alerte taille de roster)"
         warnings.append(f"check_roster_size: {chk.blocking_reason}")
+    elif chk.blocking_reason and "NON_VERIFIE:" in chk.blocking_reason:
+        verdict = "NON_VERIFIE"
+        cba_rule = chk.blocking_reason
     else:
         verdict = "NON"
         cba_rule = f"{chk.blocking_rule}: {chk.blocking_reason}" if chk.blocking_rule else (chk.blocking_reason or "Règle CBA bloquante")
@@ -193,15 +207,16 @@ def value_players_list(player_ids: list[int], contracts_map: dict[int, dict[str,
     for pid in player_ids:
         c = contracts_map.get(pid, {})
         val = get_player_value(player_id=pid, saison=saison)
-        cap_hit = c.get("cap_hit") or val.cap_hit or 0
+        cap_hit = int(c.get("cap_hit") if c.get("cap_hit") is not None else (val.cap_hit or 0))
+        surplus = (val.valeur_dollars - cap_hit) if val.valeur_dollars is not None else None
         results.append({
             "player_id": pid,
             "player_name": val.player_name or c.get("player_name") or f"Player {pid}",
-            "cap_hit": int(cap_hit),
+            "cap_hit": cap_hit,
             "valeur_dollars": val.valeur_dollars,
             "p10_dollars": val.p10_dollars,
             "p90_dollars": val.p90_dollars,
-            "surplus": val.surplus if val.surplus is not None else ((val.valeur_dollars - cap_hit) if val.valeur_dollars is not None else None),
+            "surplus": surplus,
             "signal": val.signal,
         })
     return results
@@ -236,4 +251,4 @@ def fix_illegal_trade(team_a_id: int, team_b_id: int, saison: str, n_solutions: 
     both_ok = [a for a in all_alts if a["legal_both"]]
     if both_ok:
         return both_ok, None
-    return all_alts, "Aucune alternative légale pour les deux côtés trouvée dans le pool CP-SAT (alternatives légales pour A seulement ci-dessous)."
+    return all_alts, "Aucune solution bilatérale (équipes A et B au-dessus du premier apron : salaires entrants = sortants requis). Troisième équipe nécessaire."

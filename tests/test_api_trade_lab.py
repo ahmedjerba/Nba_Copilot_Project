@@ -28,7 +28,9 @@ def test_trades_evaluate_legal():
             "team_b": "BOS",
             "players_a": [203999],
             "players_b": [1627759],
-            "saison": "2025-26",
+            "saison": "2024-25",
+            "team_state_a": {"total_cap_hit": 150_000_000, "total_base_salary": 150_000_000, "nb_joueurs": 14},
+            "team_state_b": {"total_cap_hit": 150_000_000, "total_base_salary": 150_000_000, "nb_joueurs": 14},
         },
     )
     assert resp.status_code == 200
@@ -49,7 +51,7 @@ def test_trades_evaluate_illegal():
             "team_b": "BOS",
             "players_a": [203999],
             "players_b": [1630202],
-            "saison": "2025-26",
+            "saison": "2024-25",
         },
     )
     assert resp.status_code == 200
