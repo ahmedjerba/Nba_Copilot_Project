@@ -80,3 +80,5 @@ if without_contract:
 with st.expander("Contrats expirants"):
     for p in proj_data["projections"]:
         st.markdown(f"**{p['saison']}** : " + (", ".join(e["player_name"] for e in p["expiring_contracts"]) or "Aucun"))
+with st.expander("🔍 Détails complets (JSON API)"):
+    st.json(proj_data)

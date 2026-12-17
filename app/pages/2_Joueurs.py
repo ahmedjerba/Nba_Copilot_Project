@@ -73,3 +73,5 @@ with col_val:
 
 with col_card:
     render_player_card(pid, sel["player_name"], sel.get("position"), sel.get("cap_hit"), val.get("surplus"), val.get("signal"))
+    with st.expander("🔍 Détails complets (JSON API)"):
+        st.json({"player": sel, "valuation": val})

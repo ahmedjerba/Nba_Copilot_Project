@@ -140,6 +140,8 @@ def _get_target_archetype(engine: Engine, player_id: int, season: str) -> dict:
         "is_soft_assigned":         row.is_soft_assigned,
         "is_reclassified":          row.is_reclassified,
     }
+def _texte_ou_none(v):
+    return v if isinstance(v, str) else None
 
 
 def _to_comparable_item(r: ComparableResult) -> ComparableItem:
@@ -151,7 +153,7 @@ def _to_comparable_item(r: ComparableResult) -> ComparableItem:
         valuation_tier         = r.valuation_tier,
         archetype              = r.archetype,
         archetype_conf         = round(r.archetype_conf, 4),
-        archetype_secondary    = r.archetype_secondary,
+        archetype_secondary    = _texte_ou_none(r.archetype_secondary),
         similarity_pct         = round(r.similarity_pct, 1),
         top_shared_features    = r.top_shared_features,
         top_diverging_features = r.top_diverging_features,
@@ -224,7 +226,7 @@ def find(engine: Engine, request: ComparableRequest) -> ComparableResponse:
         mode                = request.mode,
         archetype           = target["archetype"],
         archetype_conf      = target["archetype_conf"],
-        archetype_secondary = target["archetype_secondary"],
+        archetype_secondary = _texte_ou_none(target["archetype_secondary"]),
         confidence          = confidence,
         warning             = warning,
         comparables         = [_to_comparable_item(r) for r in results],

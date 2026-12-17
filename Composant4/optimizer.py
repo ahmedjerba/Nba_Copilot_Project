@@ -199,11 +199,18 @@ def optimize_trades(
             if n_same == 0:
                 continue
             model.Add(sum(same_x) + sum(same_y) <= n_same - 1)
+            # Diversification : si aucune cible précise n'est imposée, ne pas répéter les mêmes joueurs entrants
+            if target_player_id is None:
+                for j in range(n_in):
+                    if prev_y_vals[j] == 1:
+                        model.Add(y[j] == 0)
 
         # ── Objectif : maximiser le surplus net du trade ─────────────────────
+        # Tie-breaker léger (-10 k$ par joueur impliqué) pour préférer les trades simples (1v1, 2v1)
         objective = (
             sum(surplus_in_scaled[j]  * y[j] for j in range(n_in))
             - sum(surplus_out_scaled[i] * x[i] for i in range(n_out))
+            - 10 * (sum(x[i] for i in range(n_out)) + sum(y[j] for j in range(n_in)))
         )
         model.Maximize(objective)
 

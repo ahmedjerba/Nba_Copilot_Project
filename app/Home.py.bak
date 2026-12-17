@@ -1,0 +1,29 @@
+"""Point d'entrée : menu et choix de la franchise. Lancement : streamlit run app/Home.py"""
+import streamlit as st
+
+from app.common import API, TEAMS
+
+st.set_page_config(page_title="NBA Front-Office Copilot", page_icon="🏀", layout="wide")
+st.session_state.setdefault("api_url", API)
+st.session_state.setdefault("team", "DEN")
+
+nav = st.navigation({
+    "Mon équipe": [
+        st.Page("views/accueil.py", title="Vue d'ensemble", icon="🏠", default=True),
+        st.Page("pages/1_Mon_equipe.py", title="Cap sur 3 saisons", icon="📊"),
+    ],
+    "Joueurs": [
+        st.Page("views/joueur.py", title="Fiche joueur", icon="👤"),
+        st.Page("views/comparer.py", title="Comparer", icon="🆚"),
+    ],
+    "Opérations": [
+        st.Page("pages/2_Trade_Lab.py", title="Trade Lab", icon="⚖️"),
+        st.Page("pages/3_Scenarios.py", title="Scénarios", icon="📁"),
+        st.Page("pages/4_Cas_d_etude.py", title="Cas d'étude", icon="📚"),
+    ],
+})
+with st.sidebar:
+    st.selectbox("Ma franchise", TEAMS, key="team")
+    st.selectbox("Saison", ["2025-26", "2024-25"], key="saison")
+    st.caption("Instantané de données, pas de temps réel.")
+nav.run()

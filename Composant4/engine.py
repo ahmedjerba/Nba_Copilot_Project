@@ -452,7 +452,7 @@ _SQL_AVAIL_NO_PRED = """
 def _load_available_players(
     exclude_team_id: int,
     saison: str,
-    limit: int = 50,
+    limit: int = 150,
 ) -> list[RosterPlayer]:
     """
     Charge des joueurs disponibles sur le marché (autres équipes).
