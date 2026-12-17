@@ -230,3 +230,10 @@ class ScenarioCompareItem(BaseModel):
 class ScenarioCompareResponse(BaseModel):
     scenarios: list[ScenarioCompareItem] = Field(default_factory=list)
     data_as_of: str
+
+
+class CopilotAskRequest(BaseModel):
+    query: str = Field(..., min_length=1)
+    user_team: Optional[str] = None
+    saison: str = Field(default="2025-26", pattern=r"^\d{4}-\d{2}$")
+    thread_id: str = "streamlit-ui"

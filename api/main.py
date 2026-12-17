@@ -44,6 +44,7 @@ from api.adapters.cba_adapter import (
 from api.config import DEFAULT_SAISON, get_engine, logger
 from api.schemas import (
     CapProjectionResponse,
+    CopilotAskRequest,
     ExpiringContractItem,
     MoveCheckResponse,
     Scenario,
@@ -792,3 +793,40 @@ def export_scenario_memo(scenario_id: int):
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="memo_scenario_{scenario_id}.pdf"'},
     )
+
+
+@app.get("/players/{player_id}/profile", tags=["Joueurs"])
+def api_player_profile(
+    player_id: int,
+    saison: str = Query(default=DEFAULT_SAISON, pattern=r"^\d{4}-\d{2}$"),
+):
+    eng = get_engine()
+    with eng.connect() as conn:
+        row = conn.execute(
+            text("""
+                SELECT pf.pts_per100_shrunk, pf.ast_per100_shrunk, pf.reb_per100_shrunk,
+                       pf.stl_per100_shrunk, pf.blk_per100_shrunk, pf.ts_pct, pf.usg_pct,
+                       pf.three_rate, pf.pie, pf.net_rating, p.player_name, p.position
+                FROM player_features pf
+                JOIN players p ON p.player_id = pf.player_id
+                WHERE pf.player_id = :pid AND pf.saison = :saison
+                LIMIT 1
+            """),
+            {"pid": player_id, "saison": saison},
+        ).mappings().first()
+    if not row:
+        raise HTTPException(status_code=404, detail=f"Profil introuvable pour player_id={player_id} ({saison})")
+    return dict(row)
+
+
+@app.post("/copilot/ask", tags=["Copilote"])
+def api_copilot_ask(payload: CopilotAskRequest):
+    from Composant6 import run_copilot
+
+    resp = run_copilot(
+        query=payload.query,
+        user_team=payload.user_team,
+        saison=payload.saison,
+        thread_id=payload.thread_id,
+    )
+    return resp.model_dump()

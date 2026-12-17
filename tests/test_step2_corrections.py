@@ -60,3 +60,27 @@ def test_trades_fix_with_impossible_player_constraint_returns_explicit_message()
     data = r.json()
     assert data["alternatives"] == []
     assert "Aucune solution" in data["message"]
+
+
+def test_trades_fix_positive_with_imposed_player():
+    # Nikola Jokic (203999) + BOS : chercher une solution sans imposer de joueur impossible,
+    # puis vérifier avec un joueur présent dans le pool CP-SAT (ex: Jamal Murray 1627750 ou MPJ)
+    r_base = client.post(
+        "/trades/fix",
+        json={"team_a": "DEN", "team_b": "BOS", "saison": "2025-26", "n_solutions": 1},
+    )
+    assert r_base.status_code == 200
+    alts = r_base.json().get("alternatives", [])
+    if alts:
+        first_out_name = alts[0]["players_out"][0]
+        p_res = search_players(query=first_out_name, saison="2025-26", limit=1)
+        if p_res.players:
+            pid = p_res.players[0].player_id
+            r_imp = client.post(
+                "/trades/fix",
+                json={"team_a": "DEN", "team_b": "BOS", "players_a": [pid], "saison": "2025-26", "n_solutions": 2},
+            )
+            assert r_imp.status_code == 200
+            alts_imp = r_imp.json().get("alternatives", [])
+            assert len(alts_imp) >= 1
+            assert any(first_out_name in a["players_out"] for a in alts_imp)
