@@ -28,7 +28,9 @@ with col_a:
                 if not moves:
                     st.info("Aucun mouvement suggéré pour cette équipe.")
                 for m in moves:
-                    st.markdown(f"- **{m['move_type'].upper()}** : {m['description']} | Δ valeur : `{fmt_m(m.get('value_delta'))}`")
+                    m_type = str(m.get("move_type") or m.get("type") or "move").upper()
+                    desc = m.get("description") or m.get("summary") or ""
+                    st.markdown(f"- **{m_type}** : {desc} | Δ valeur : `{fmt_m(m.get('value_delta'))}`")
             else:
                 st.error(mr.text)
 
