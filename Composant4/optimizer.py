@@ -155,6 +155,8 @@ def optimize_trades(
         # ── Contrainte 1 : salary matching CBA ───────────────────────────────
         salary_in_expr  = sum(cap_in_scaled[j]  * y[j] for j in range(n_in))
         salary_out_expr = sum(cap_out_scaled[i] * x[i] for i in range(n_out))
+        # Contrainte bilatérale réaliste : l'équipe partenaire doit aussi respecter un matching (~125% + 5M$)
+        model.Add(salary_out_expr * 4 <= salary_in_expr * 5 + 20_000)
 
         apron2 = rules["thresholds"].get("second_apron")
         is_over_apron2 = bool(apron2 and state.total_cap_hit > apron2)
