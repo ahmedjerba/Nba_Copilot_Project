@@ -1,6 +1,13 @@
 # 🏀 NBA Front-Office Copilot
 
-> **Système d'aide à la décision pour General Manager NBA** combinant économétrie contractuelle, optimisation combinatoire sous contraintes réglementaires (CBA), recherche de profils latents et agent copilote audité.
+![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.138-009688?logo=fastapi&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Streamlit-1.54-FF4B4B?logo=streamlit&logoColor=white)
+![OR-Tools](https://img.shields.io/badge/OR--Tools-CP--SAT-4285F4)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791?logo=postgresql&logoColor=white)
+![LangGraph](https://img.shields.io/badge/LangGraph-Agent_Audité-1C3C3C)
+
+> **Plateforme d'aide à la décision pour General Manager NBA** combinant économétrie contractuelle, optimisation combinatoire sous contraintes réglementaires (CBA), recherche de profils latents et agent copilote audité.
 
 ---
 
@@ -82,6 +89,23 @@ flowchart TB
 
 ---
 
+## 🔌 API Décisionnelle (`api/`)
+
+| Méthode | Endpoint | Rôle |
+| :---: | :--- | :--- |
+| `GET` | `/teams/{team}/state` | État cap, tax, aprons et effectif daté par saison |
+| `GET` | `/teams/{team}/cap-projection` | Projection pluriannuelle sur 3 saisons + contrats expirants |
+| `GET` | `/players/search` | Recherche tolérante aux noms et filtres par équipe/saison |
+| `GET` | `/players/{id}/value` | Valorisation $[P_{10}, P_{90}]$, surplus et signal de marché |
+| `GET` | `/players/{id}/comparables` | Profils similaires (global ou à âge équivalent) |
+| `POST` | `/trades/evaluate` | Évaluation bilatérale CBA + valeur + validation d'appartenance |
+| `POST` | `/trades/fix` | Ajustements minimaux pour rendre un trade illégal conforme |
+| `POST` | `/trades/targets` | Packages CP-SAT pour acquérir un joueur cible |
+| `POST` | `/moves/suggest` | Top suggestions diversifiées CP-SAT pour une franchise |
+| `POST` | `/scenarios/{id}/memo` | Génération de Mémo PDF traçable (sans calcul LLM) |
+
+---
+
 ## 🛡️ Fiabilité, Tests & Backtesting Historique
 
 Le moteur est validé par une suite `pytest` couvrant les règles CBA aux bornes, la cohérence des mémos PDF, la validation d'appartenance des joueurs et des **golden trades historiques** :
@@ -94,13 +118,22 @@ Le moteur est validé par une suite `pytest` couvrant les règles CBA aux bornes
 
 ---
 
-## 🖥️ Interface « Salle de Décision » (`app/` + `api/`)
+## 📁 Structure du Dépôt
 
-- **Vue d'ensemble** : jauge cap / tax / aprons, projection sur 3 saisons, contrats expirants.
-- **Joueurs & Comparer** : recherche, fiche détaillée, valorisation $[P_{10}, P_{90}]$, radar face-à-face.
-- **Marché (CP-SAT)** : graphique comparatif $\Delta\text{Valeur}$ / $\Delta\text{Salaire}$, cartes de suggestions diversifiées avec indicateur de consentement partenaire, ciblage de joueur.
-- **Trade Lab & Scénarios** : évaluation bilatérale, correction automatique (`/trades/fix`), comparaison de scénarios et export **Mémo PDF** traçable.
-- **Détails techniques** : inspecteur JSON intégré sur les pages pour auditer les réponses brutes de l'API.
+```text
+nba_copilot/
+├── Composant1/          # Ingestion PostgreSQL & résolution d'identité
+├── Composant2/          # Feature engineering (/100 poss., shrinkage, âge)
+├── Composant3/          # Modèles de valorisation & intervalles P10/P90
+├── Composant4/          # Moteur CBA (YAML 2021-26) & optimiseur CP-SAT
+├── Composant5/          # Comparables (PCA + cosinus) & rôles (HDBSCAN)
+├── Composant6/          # Agent copilote LangGraph & auditeur déterministe
+├── api/                 # Backend FastAPI, adaptateurs, schémas & mémo PDF
+├── app/                 # Frontend Streamlit « Salle de Décision » (9 pages)
+├── tests/               # Suite pytest (CBA, API, golden trades, mémos)
+├── docker-compose.yml   # Stack PostgreSQL + FastAPI + Streamlit
+└── Dockerfile           # Image Python 3.13
+```
 
 ---
 
