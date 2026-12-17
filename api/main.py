@@ -258,11 +258,15 @@ def api_player_comparables(
             mode=mode,
             player_id=player_id,
             season=season,
-            k=k,
+            k=min(k + 3, 20),
             age_window=age_window,
             role_filter=role_filter,
         )
-        return c5_find(get_engine(), req)
+        resp = c5_find(get_engine(), req)
+        filtered = [c for c in resp.comparables if c.player_id != player_id][:k]
+        resp.comparables = filtered
+        resp.total_found = len(filtered)
+        return resp
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
     except Exception as exc:
