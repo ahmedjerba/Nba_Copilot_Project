@@ -92,8 +92,13 @@ def search_players(
     params: dict = {"saison": req.saison, "limit": req.limit}
 
     if req.team:
-        conditions.append("(t.abbreviation ILIKE :team OR t.team_name ILIKE :team)")
-        params["team"] = f"%{req.team.strip()}%"
+        t_clean = req.team.strip()
+        if len(t_clean) <= 3:
+            conditions.append("UPPER(t.abbreviation) = UPPER(:team_abbr)")
+            params["team_abbr"] = t_clean
+        else:
+            conditions.append("t.team_name ILIKE :team")
+            params["team"] = f"%{t_clean}%"
     if req.position:
         pos_clean = req.position.strip().lower()
         pos_map = {
