@@ -37,21 +37,24 @@ with col_a:
 with col_b:
     st.subheader("Cibler un joueur précis")
     target_q = st.text_input("Nom de la cible", value="Bam Adebayo")
-    if st.button("Chercher des packages de trade"):
-        sr = httpx.get(f"{API_URL}/players/search", params={"query": target_q, "saison": saison, "limit": 1}, timeout=10.0)
-        players = sr.json().get("players", []) if sr.status_code == 200 else []
-        if not players:
-            st.warning("Joueur cible introuvable.")
+    sr = httpx.get(f"{API_URL}/players/search", params={"query": target_q, "saison": saison, "limit": 10}, timeout=10.0) if target_q.strip() else None
+    t_players = sr.json().get("players", []) if sr and sr.status_code == 200 else []
+    t_opts = {f"{p['player_name']} ({p.get('team_name') or 'équipe inconnue'}) — {fmt_m(p.get('cap_hit'))}": p["player_id"] for p in t_players}
+    sel_target = st.selectbox("Joueur cible", list(t_opts.keys())) if t_opts else None
+
+    if st.button("Chercher des packages de trade", disabled=sel_target is None):
+        t_pid = t_opts[sel_target]
+        with st.spinner("Recherche CP-SAT..."):
+            tr = httpx.post(f"{API_URL}/trades/targets", json={"team": team, "target_player_id": t_pid, "saison": saison, "n_solutions": 3}, timeout=30.0)
+        if tr.status_code == 200:
+            packages = tr.json()
+            if not packages:
+                st.info("Aucun package légal trouvé pour cette cible.")
+            for idx, pk in enumerate(packages, 1):
+                mv = pk.get("move", {})
+                out_names = ", ".join(c.get("player_name", "") for c in mv.get("players_out", []))
+                in_names = ", ".join(c.get("player_name", "") for c in mv.get("players_in", []))
+                desc = mv.get("description") or f"{out_names} → {in_names}"
+                st.success(f"**Package {idx}** ({pk.get('status', '').upper()}) : {desc} | Δ valeur : {fmt_m(pk.get('value_delta'))}")
         else:
-            t_pid = players[0]["player_id"]
-            with st.spinner("Recherche CP-SAT..."):
-                tr = httpx.post(f"{API_URL}/trades/targets", json={"team": team, "target_player_id": t_pid, "saison": saison, "n_solutions": 3}, timeout=30.0)
-            if tr.status_code == 200:
-                packages = tr.json()
-                if not packages:
-                    st.info("Aucun package légal trouvé pour cette cible.")
-                for idx, pk in enumerate(packages, 1):
-                    desc = pk.get("move", {}).get("description") or "Package de trade"
-                    st.success(f"**Package {idx}** ({pk.get('status', '').upper()}) : {desc} | Δ valeur : {fmt_m(pk.get('value_delta'))}")
-            else:
-                st.error(tr.text)
+            st.error(tr.text)
