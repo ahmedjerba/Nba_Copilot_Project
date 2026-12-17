@@ -83,20 +83,26 @@ if st.button("Évaluer le trade", type="primary"):
 
 eval_data = st.session_state.get("last_trade_eval")
 if eval_data:
-    _render_verdict_badge(eval_data["overall_verdict"], "Verdict global")
+    from app.ui_helpers import format_non_verifie_banner
 
-    c1, c2 = st.columns(2)
-    for col, side_key in ((c1, "team_a"), (c2, "team_b")):
-        side = eval_data[side_key]
-        with col:
-            _render_verdict_badge(side["verdict"], side["team_name"])
-            st.caption(f"Règle CBA : {side['cba_rule']}")
-            st.metric("Salaire sortant", f"{side['total_salary_out']:,} $")
-            st.metric("Valeur sortante", f"{side['total_value_out']:,} $")
-            st.metric("Cap avant → après", f"{side['cap_before']:,} $ → {side['cap_after']:,} $")
-            if side["players_out"]:
-                st.markdown("**Détail joueurs (facteurs globaux du modèle)**")
-                st.dataframe(pd.DataFrame(side["players_out"]), use_container_width=True)
+    nv_msg = format_non_verifie_banner(eval_data)
+    if nv_msg:
+        st.warning(nv_msg)
+    else:
+        _render_verdict_badge(eval_data["overall_verdict"], "Verdict global")
+
+        c1, c2 = st.columns(2)
+        for col, side_key in ((c1, "team_a"), (c2, "team_b")):
+            side = eval_data[side_key]
+            with col:
+                _render_verdict_badge(side["verdict"], side["team_name"])
+                st.caption(f"Règle CBA : {side['cba_rule']}")
+                st.metric("Salaire sortant", f"{side['total_salary_out']:,} $")
+                st.metric("Valeur sortante", f"{side['total_value_out']:,} $")
+                st.metric("Cap avant → après", f"{side['cap_before']:,} $ → {side['cap_after']:,} $")
+                if side["players_out"]:
+                    st.markdown("**Détail joueurs (facteurs globaux du modèle)**")
+                    st.dataframe(pd.DataFrame(side["players_out"]), use_container_width=True)
 
     with st.expander("Règles non modélisées", expanded=True):
         for r in eval_data.get("rules_not_modeled", []):

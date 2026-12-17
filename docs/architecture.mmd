@@ -1,0 +1,21 @@
+flowchart TD
+    NBA[NBA API + Spotrac HTML] --> C1[Composant1: Ingestion & Recherche]
+    C1 --> PG[(PostgreSQL 16: nba_copilot)]
+    PG --> C2[Composant2: Features & Shrinkage]
+    C2 --> PG
+    PG --> C3[Composant3: Valorisation BetaGLM]
+    PG --> C4[Composant4: Moteur CBA + OR-Tools]
+    C3 --> C4
+    PG --> C5[Composant5: Comparables & Rôles]
+    C1 --> ADP[api/adapters/]
+    C3 --> ADP
+    C4 --> ADP
+    C5 --> ADP
+    ADP --> API[api/main.py: FastAPI]
+    API --> MEMO[api/memo/: MemoFacts + PDF]
+    API --> APP[app/: Streamlit Multi-pages]
+    C1 --> C6[Composant6: Agent LangGraph]
+    C3 --> C6
+    C4 --> C6
+    C5 --> C6
+    C6 --> C7[Composant7: Streamlit Test UI]

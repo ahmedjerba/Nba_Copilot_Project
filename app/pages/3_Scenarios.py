@@ -46,7 +46,14 @@ with col1:
             st.rerun()
 
 with col2:
-    if st.button("Exporter le mémo (PDF)", type="primary"):
+    from app.ui_helpers import format_non_verifie_banner
+
+    last_ev = sc.get("last_evaluation") or {}
+    nv_msg = format_non_verifie_banner(last_ev) if last_ev else None
+    if nv_msg:
+        st.warning(nv_msg)
+
+    if st.button("Exporter le mémo (PDF)", type="primary", disabled=bool(nv_msg)):
         pdf_r = httpx.post(f"{API_URL}/scenarios/{sc['id']}/memo", timeout=25.0)
         if pdf_r.status_code == 200:
             st.download_button(

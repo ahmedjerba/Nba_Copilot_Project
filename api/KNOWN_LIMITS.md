@@ -21,3 +21,4 @@
 12. **Mode bac à sable (`2025-26`)** : données arrêtées au `2026-04-01`, saison `2025-26` terminée.
 13. **Seuil contrat maximal (`0.25` du cap)** : à vérifier (correspond au niveau du contrat maximal le plus bas, 0-6 ans d'expérience).
 14. **Tampon de matching `2024-25`** : `7,5 M$ / 29 M$` dans `cba_2024-25.yaml` vs indexation sur le cap (~7,75 M$) — non vérifié (source officielle non consultée).
+15. **Tampon de matching 2024-25** : le YAML contient 7,5 M$ / 29 M$. Le tampon semble indexé sur le cap (même ratio qu'en 2025-26 : 8 527 000 / 7 500 000 = 154 647 000 / 136 021 000). Valeurs dérivées : ≈ 7,75 M$ et ≈ 30,0 M$ (seuil haut = 4 × (tampon − 250 000)). Non sourcé officiellement ; YAML inchangé. Impact : trades 2024-25 dont le salaire sortant est entre 7,5 M$ et 30 M$.

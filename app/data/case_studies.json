@@ -1,0 +1,60 @@
+[
+  {
+    "id": "kyrie_2022_23",
+    "title": "1. Kyrie Irving → Dallas (2022-23)",
+    "saison": "2022-23",
+    "team_a": "DAL",
+    "team_b": "BKN",
+    "verdict_a": "OK",
+    "verdict_b": "OK",
+    "cba_rule_a": "CBA 2022-23 (cba_2022-23.yaml) : toutes les règles modélisées sont respectées",
+    "cba_rule_b": "CBA 2022-23 (cba_2022-23.yaml) : toutes les règles modélisées sont respectées",
+    "players": [
+      {"player": "Spencer Dinwiddie", "team": "DAL", "salary": 20200000, "source": "fixture"},
+      {"player": "Dorian Finney-Smith", "team": "DAL", "salary": 12400000, "source": "fixture"},
+      {"player": "Kyrie Irving", "team": "BKN", "salary": 36900000, "source": "fixture"},
+      {"player": "Markieff Morris", "team": "BKN", "salary": 1800000, "source": "fixture"}
+    ],
+    "revealed": "Le matching \"sortant + 5 M$\" était faux (corrigé en tranches) ; plafond DAL ≈ 40,65 M$ pour 32,44 M$ sortants.",
+    "pdf_path": "tests/kyrie_memo_sample.pdf"
+  },
+  {
+    "id": "gobert_2022_23",
+    "title": "2. Rudy Gobert → Minnesota (2022-23)",
+    "saison": "2022-23",
+    "team_a": "MIN",
+    "team_b": "UTA",
+    "verdict_a": "OK",
+    "verdict_b": "OK",
+    "cba_rule_a": "CBA 2022-23 (cba_2022-23.yaml) : toutes les règles modélisées sont respectées",
+    "cba_rule_b": "CBA 2022-23 (cba_2022-23.yaml) : toutes les règles modélisées sont respectées",
+    "players": [
+      {"player": "Malik Beasley", "team": "MIN", "salary": 15558035, "source": "fixture"},
+      {"player": "Patrick Beverley", "team": "MIN", "salary": 13000000, "source": "fixture"},
+      {"player": "Jarred Vanderbilt", "team": "MIN", "salary": 4374000, "source": "fixture"},
+      {"player": "Leandro Bolmaro", "team": "MIN", "salary": 2471160, "source": "fixture"},
+      {"player": "Rudy Gobert", "team": "UTA", "salary": 38172414, "source": "fixture"}
+    ],
+    "revealed": "Donnée manquante (Bolmaro absent de contracts) et faux NON côté Utah dû à la dérivation d'équipe, résolus par fixture explicite.",
+    "pdf_path": null
+  },
+  {
+    "id": "towns_2024_25",
+    "title": "3. Karl-Anthony Towns → New York (2024-25)",
+    "saison": "2024-25",
+    "team_a": "NYK",
+    "team_b": "MIN",
+    "verdict_a": "NON",
+    "verdict_b": "NON",
+    "cba_rule_a": "check_trade_matching : matching au premier apron (reçu <= envoyé requis)",
+    "cba_rule_b": "check_trade_matching : matching au premier apron",
+    "players": [
+      {"player": "Julius Randle", "team": "NYK", "salary": 28939680, "source": "fixture"},
+      {"player": "Donte DiVincenzo", "team": "NYK", "salary": 11445000, "source": "fixture"},
+      {"player": "Keita Bates-Diop", "team": "NYK", "salary": 2654644, "source": "fixture"},
+      {"player": "Karl-Anthony Towns", "team": "MIN", "salary": 49205800, "source": "fixture"}
+    ],
+    "revealed": "NON à deux équipes ; /trades/fix répond \"aucune solution bilatérale, troisième équipe nécessaire\".",
+    "pdf_path": null
+  }
+]

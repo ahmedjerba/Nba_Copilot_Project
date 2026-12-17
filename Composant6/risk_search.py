@@ -155,7 +155,7 @@ def _search_web_raw(query: str, max_results: int = 5) -> list[dict]:
             _log.warning("Tavily search failed, falling back to DuckDuckGo (%s)", exc)
 
     try:
-        from duckduckgo_search import DDGS
+        from ddgs import DDGS
 
         results = []
         with DDGS() as ddgs:
