@@ -12,6 +12,7 @@ from app.theme import API_URL, fmt_m, render_sidebar
 st.set_page_config(page_title="Marché", layout="wide")
 team, saison = render_sidebar()
 render_team_header(team, saison, "Marché & Opportunités")
+st.info("Note : l'optimiseur CP-SAT maximise uniquement le surplus financier sur les 50 plus gros salaires disponibles, sans modéliser le consentement de l'équipe partenaire ni le statut intouchable des superstars.")
 
 col_a, col_b = st.columns(2)
 with col_a:
