@@ -30,9 +30,11 @@ from Composant4.schemas import MoveResult
 from Composant5 import ComparableMode, ComparableRequest, ComparableResponse, find as c5_find
 from api.adapters.cba_adapter import (
     RULES_NOT_MODELED,
+    check_ownership,
     data_as_of_now,
     evaluate_side_legality,
     fix_illegal_trade,
+    generated_at_now,
     load_contracts_for_players,
     load_rules_with_fallback,
     next_season,
@@ -154,10 +156,27 @@ def check_move(payload: CheckMoveInput):
     )
     if not out.success:
         raise HTTPException(status_code=400, detail=out.error or "Input move invalide")
+
+    val_errors = []
+    warnings = []
+    if payload.players_out:
+        pids_out = [int(p["player_id"]) for p in payload.players_out if p.get("player_id")]
+        if pids_out:
+            cmap, _ = load_contracts_for_players(pids_out, payload.saison)
+            val_errors = check_ownership(pids_out, [], payload.team_id, payload.team_id, cmap)
+            if val_errors:
+                verdict = "NON_VERIFIE"
+                cba_rule = None
+                warnings.append("indicatif, équipes non vérifiées")
+
     return MoveCheckResponse(
         verdict=verdict,
         cba_rule=cba_rule,
         rules_not_modeled=rules_not_modeled,
+        validation_errors=val_errors,
+        warnings=warnings,
+        data_as_of=data_as_of_now(),
+        generated_at=generated_at_now(),
         details=out,
     )
 
@@ -587,8 +606,8 @@ def get_team_cap_projection(
 @app.post("/trades/evaluate", response_model=TradeEvaluateResponse, tags=["CBA & Équipes"])
 def evaluate_trade(payload: TradeEvaluateRequest):
     try:
-        tid_a, name_a, _ = resolve_team_id_and_name(payload.team_a)
-        tid_b, name_b, _ = resolve_team_id_and_name(payload.team_b)
+        tid_a, name_a, abbr_a = resolve_team_id_and_name(payload.team_a)
+        tid_b, name_b, abbr_b = resolve_team_id_and_name(payload.team_b)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
 
@@ -623,30 +642,26 @@ def evaluate_trade(payload: TradeEvaluateRequest):
     leg_b = evaluate_side_legality(tid_b, payload.saison, c4_b, c4_a, team_state_override=state_b_ovr)
 
     # Validation d'appartenance (exemptée pour les fixtures)
+    val_errors: list[dict] = []
+    ownership_warnings: list[str] = []
     if payload.state_source != "fixture":
-        eng = get_engine()
-        with eng.connect() as conn:
-            abbr_map = {
-                int(r[0]): str(r[1])
-                for r in conn.execute(text("SELECT team_id, abbreviation FROM teams")).fetchall()
-            }
-        for pid in payload.players_a:
-            db_tid = contracts_map.get(pid, {}).get("team_id")
-            if db_tid and int(db_tid) != tid_a:
-                pname = contracts_map.get(pid, {}).get("player_name", f"Player {pid}")
-                leg_a["verdict"] = "NON_VERIFIE"
-                leg_a["cba_rule"] = f"Joueur {pname} : équipe déclarée {abbr_map.get(tid_a, tid_a)}, équipe en base {abbr_map.get(int(db_tid), db_tid)}"
-        for pid in payload.players_b:
-            db_tid = contracts_map.get(pid, {}).get("team_id")
-            if db_tid and int(db_tid) != tid_b:
-                pname = contracts_map.get(pid, {}).get("player_name", f"Player {pid}")
-                leg_b["verdict"] = "NON_VERIFIE"
-                leg_b["cba_rule"] = f"Joueur {pname} : équipe déclarée {abbr_map.get(tid_b, tid_b)}, équipe en base {abbr_map.get(int(db_tid), db_tid)}"
+        val_errors = check_ownership(payload.players_a, payload.players_b, tid_a, tid_b, contracts_map)
+        if val_errors:
+            ownership_warnings.append("indicatif, équipes non vérifiées")
+            for err in val_errors:
+                if err["declared"] == abbr_a:
+                    leg_a["verdict"] = "NON_VERIFIE"
+                    leg_a["cba_rule"] = None
+                if err["declared"] == abbr_b:
+                    leg_b["verdict"] = "NON_VERIFIE"
+                    leg_b["cba_rule"] = None
 
     vals_a = [TradePlayerValuation(**v) for v in value_players_list(payload.players_a, contracts_map, payload.saison)]
     vals_b = [TradePlayerValuation(**v) for v in value_players_list(payload.players_b, contracts_map, payload.saison)]
 
-    if leg_a["verdict"] == "OK" and leg_b["verdict"] == "OK":
+    if leg_a["verdict"] == "NON_VERIFIE" or leg_b["verdict"] == "NON_VERIFIE":
+        overall = "NON_VERIFIE"
+    elif leg_a["verdict"] == "OK" and leg_b["verdict"] == "OK":
         overall = "OK"
     elif leg_a["verdict"] == "NON" or leg_b["verdict"] == "NON":
         overall = "NON"
@@ -660,7 +675,7 @@ def evaluate_trade(payload: TradeEvaluateRequest):
     if state_source == "db_snapshot" and payload.saison != DEFAULT_SAISON:
         assumptions.append("état de l'équipe non daté du trade")
 
-    warnings = list(leg_a.get("warnings", [])) + list(leg_b.get("warnings", []))
+    warnings = list(leg_a.get("warnings", [])) + list(leg_b.get("warnings", [])) + ownership_warnings
 
     return TradeEvaluateResponse(
         saison=payload.saison,
@@ -694,10 +709,12 @@ def evaluate_trade(payload: TradeEvaluateRequest):
             cap_space_before=leg_b["cap_space_before"],
             cap_space_after=leg_b["cap_space_after"],
         ),
+        validation_errors=val_errors,
         rules_not_modeled=RULES_NOT_MODELED,
         warnings=warnings,
         assumptions=assumptions,
         data_as_of=data_as_of_now(),
+        generated_at=generated_at_now(),
     )
 
 
@@ -712,6 +729,8 @@ def fix_trade(payload: TradeFixRequest):
     alts, msg = fix_illegal_trade(tid_a, tid_b, payload.saison, n_solutions=payload.n_solutions)
     return TradeFixResponse(
         saison=payload.saison,
+        verdict="OK" if any(a["legal_both"] for a in alts) else "NON",
+        cba_rule=None,
         message=msg,
         alternatives=[TradeFixAlternative(**a) for a in alts],
         rules_not_modeled=RULES_NOT_MODELED,
@@ -719,6 +738,7 @@ def fix_trade(payload: TradeFixRequest):
             "Optimisation CP-SAT limitée aux 50 plus gros salaires disponibles (Composant 4).",
         ],
         data_as_of=data_as_of_now(),
+        generated_at=generated_at_now(),
     )
 
 

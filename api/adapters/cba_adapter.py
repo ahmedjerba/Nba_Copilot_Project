@@ -30,7 +30,51 @@ RULES_NOT_MODELED = [
 
 
 def data_as_of_now() -> str:
+    """Retourne la date du snapshot en base (data_snapshot_meta), jamais la date du jour."""
+    try:
+        engine = get_engine()
+        with engine.connect() as conn:
+            row = conn.execute(text("SELECT MAX(ingested_at) FROM data_snapshot_meta")).scalar()
+        if row is not None:
+            return row.isoformat() if hasattr(row, "isoformat") else str(row)
+    except Exception:
+        pass
+    return "2026-04-01"
+
+
+def generated_at_now() -> str:
     return datetime.now(timezone.utc).date().isoformat()
+
+
+def check_ownership(
+    players_a: list[int],
+    players_b: list[int],
+    tid_a: int,
+    tid_b: int,
+    contracts_map: dict[int, dict[str, Any]],
+) -> list[dict[str, str]]:
+    """Vérifie l'appartenance de chaque joueur à l'équipe déclarée."""
+    if not players_a and not players_b:
+        return []
+    eng = get_engine()
+    with eng.connect() as conn:
+        abbr_map = {
+            int(r[0]): str(r[1])
+            for r in conn.execute(text("SELECT team_id, abbreviation FROM teams")).fetchall()
+        }
+    errors: list[dict[str, str]] = []
+    for pids, tid in ((players_a, tid_a), (players_b, tid_b)):
+        for pid in pids:
+            db_tid = contracts_map.get(pid, {}).get("team_id")
+            if db_tid and int(db_tid) != tid:
+                pname = contracts_map.get(pid, {}).get("player_name", f"Player {pid}")
+                errors.append({
+                    "code": "OWNERSHIP_MISMATCH",
+                    "player": pname,
+                    "declared": abbr_map.get(tid, str(tid)),
+                    "actual": abbr_map.get(int(db_tid), str(db_tid)),
+                })
+    return errors
 
 
 def resolve_team_id_and_name(team: str | int) -> tuple[int, str, str]:
@@ -209,6 +253,9 @@ def value_players_list(player_ids: list[int], contracts_map: dict[int, dict[str,
         val = get_player_value(player_id=pid, saison=saison)
         cap_hit = int(c.get("cap_hit") if c.get("cap_hit") is not None else (val.cap_hit or 0))
         surplus = (val.valeur_dollars - cap_hit) if val.valeur_dollars is not None else None
+        sig = val.signal
+        if sig and ("SOUS-PAYÉ" in sig or "SUR-PAYÉ" in sig) and cap_hit >= 38_000_000:
+            sig = f"{sig} (plafond de marché : surplus potentiellement sous-estimé)"
         results.append({
             "player_id": pid,
             "player_name": val.player_name or c.get("player_name") or f"Player {pid}",
@@ -217,7 +264,7 @@ def value_players_list(player_ids: list[int], contracts_map: dict[int, dict[str,
             "p10_dollars": val.p10_dollars,
             "p90_dollars": val.p90_dollars,
             "surplus": surplus,
-            "signal": val.signal,
+            "signal": sig,
         })
     return results
 

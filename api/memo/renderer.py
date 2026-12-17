@@ -25,6 +25,9 @@ def verdict_label(code: str) -> str:
 
 
 def _build_deterministic_recommendation(facts: MemoFacts) -> str:
+    if facts.overall_verdict == "NON_VERIFIE":
+        return "Recommandation non disponible : scénario NON_VERIFIE (équipes ou données non vérifiées)."
+
     ta = facts.team_a
     width = ta.p90_sum_in - ta.p10_sum_in
     v_str = verdict_label(facts.overall_verdict)

@@ -13,12 +13,23 @@ from pydantic import BaseModel, Field
 from Composant4.cba_service import CheckMoveOutput
 
 
+class ValidationErrorItem(BaseModel):
+    code: str = "OWNERSHIP_MISMATCH"
+    player: str
+    declared: str
+    actual: str
+
+
 class MoveCheckResponse(BaseModel):
     """Réponse enrichie pour POST /moves/check avec verdict CBA et règles non modélisées."""
 
     verdict: Literal["OK", "NON", "NON_VERIFIE"]
-    cba_rule: str
+    cba_rule: Optional[str] = None
     rules_not_modeled: list[str] = Field(default_factory=list)
+    validation_errors: list[ValidationErrorItem] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    data_as_of: Optional[str] = None
+    generated_at: Optional[str] = None
     details: CheckMoveOutput
 
 
@@ -99,6 +110,7 @@ class CapProjectionResponse(BaseModel):
     projections: list[SeasonCapProjection] = Field(default_factory=list)
     assumptions: list[str] = Field(default_factory=list)
     data_as_of: str
+    generated_at: Optional[str] = None
 
 
 class TeamStateOverride(BaseModel):
@@ -134,7 +146,7 @@ class TradeSideSummary(BaseModel):
     team_id: int
     team_name: str
     verdict: Literal["OK", "NON", "NON_VERIFIE"]
-    cba_rule: str
+    cba_rule: Optional[str] = None
     players_out: list[TradePlayerValuation] = Field(default_factory=list)
     total_salary_out: int
     total_value_out: int
@@ -151,10 +163,12 @@ class TradeEvaluateResponse(BaseModel):
     state_source: Literal["db_snapshot", "user_provided", "fixture"] = "db_snapshot"
     team_a: TradeSideSummary
     team_b: TradeSideSummary
+    validation_errors: list[ValidationErrorItem] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
     rules_not_modeled: list[str] = Field(default_factory=list)
     assumptions: list[str] = Field(default_factory=list)
     data_as_of: str
+    generated_at: Optional[str] = None
 
 
 class TradeFixRequest(BaseModel):
@@ -178,11 +192,16 @@ class TradeFixAlternative(BaseModel):
 
 class TradeFixResponse(BaseModel):
     saison: str
+    verdict: Literal["OK", "NON", "NON_VERIFIE"] = "OK"
+    cba_rule: Optional[str] = None
+    validation_errors: list[ValidationErrorItem] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
     message: Optional[str] = None
     alternatives: list[TradeFixAlternative] = Field(default_factory=list)
     rules_not_modeled: list[str] = Field(default_factory=list)
     assumptions: list[str] = Field(default_factory=list)
     data_as_of: str
+    generated_at: Optional[str] = None
 
 
 class ScenarioCompareItem(BaseModel):
