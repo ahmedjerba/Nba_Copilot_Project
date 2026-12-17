@@ -538,10 +538,17 @@ def get_team_cap_projection(
     with engine.connect() as conn:
         base_contracts = conn.execute(
             text("""
+                WITH ps_season AS (
+                    SELECT DISTINCT ON (player_id) player_id, team_id
+                    FROM player_stats
+                    WHERE saison = :saison
+                    ORDER BY player_id, poss DESC NULLS LAST
+                )
                 SELECT c.player_id, p.player_name, c.cap_hit, c.years_remaining
                 FROM contracts c
                 JOIN players p ON p.player_id = c.player_id
-                WHERE p.team_id = :tid AND c.saison = :saison
+                JOIN ps_season ps ON ps.player_id = c.player_id
+                WHERE ps.team_id = :tid AND c.saison = :saison
                 ORDER BY c.cap_hit DESC
             """),
             {"tid": tid, "saison": base_saison},

@@ -41,6 +41,7 @@ class SearchPlayersRequest(BaseModel):
     position: Optional[str] = Field(default=None, description="Poste (ex: 'Guard', 'Forward', 'Center')")
     max_cap_hit: Optional[int] = Field(default=None, ge=0, description="Plafond salarial en $")
     saison: str = Field(default="2025-26", pattern=r"^\d{4}-\d{2}$")
+    include_without_contract: bool = Field(default=True, description="Inclure les joueurs sans contrat")
     limit: int = Field(default=20, ge=1, le=100)
 
 
@@ -73,15 +74,17 @@ def search_players(
     position: str | None = None,
     max_cap_hit: int | None = None,
     saison: str = "2025-26",
+    include_without_contract: bool = True,
     limit: int = 20,
 ) -> SearchPlayersResponse:
-    """Recherche des joueurs en base par nom approximatif (insensible aux accents), équipe, poste ou plafond salarial."""
+    """Recherche des joueurs en base par nom approximatif (insensible aux accents), équipe (historique via player_stats), poste ou plafond salarial."""
     req = SearchPlayersRequest(
         query=query,
         team=team,
         position=position,
         max_cap_hit=max_cap_hit,
         saison=saison,
+        include_without_contract=include_without_contract,
         limit=limit,
     )
 
@@ -89,7 +92,7 @@ def search_players(
     params: dict = {"saison": req.saison, "limit": req.limit}
 
     if req.team:
-        conditions.append("(p.team_name ILIKE :team OR t.abbreviation ILIKE :team OR t.team_name ILIKE :team)")
+        conditions.append("(t.abbreviation ILIKE :team OR t.team_name ILIKE :team)")
         params["team"] = f"%{req.team.strip()}%"
     if req.position:
         pos_clean = req.position.strip().lower()
@@ -116,18 +119,27 @@ def search_players(
     if req.max_cap_hit is not None:
         conditions.append("c.cap_hit IS NOT NULL AND c.cap_hit <= :max_cap_hit")
         params["max_cap_hit"] = req.max_cap_hit
+    elif not req.include_without_contract:
+        conditions.append("c.cap_hit IS NOT NULL")
 
     limit_clause = "" if req.query else "LIMIT :limit"
     sql = f"""
+        WITH ps_season AS (
+            SELECT DISTINCT ON (player_id) player_id, team_id
+            FROM player_stats
+            WHERE saison = :saison
+            ORDER BY player_id, poss DESC NULLS LAST
+        )
         SELECT
             p.player_id,
             p.player_name,
             p.position,
-            p.team_id,
-            COALESCE(t.team_name, p.team_name) AS team_name,
+            ps.team_id AS team_id,
+            COALESCE(t.team_name, 'équipe inconnue') AS team_name,
             c.cap_hit
         FROM players p
-        LEFT JOIN teams t ON p.team_id = t.team_id
+        LEFT JOIN ps_season ps ON p.player_id = ps.player_id
+        LEFT JOIN teams t ON ps.team_id = t.team_id
         LEFT JOIN contracts c ON p.player_id = c.player_id AND c.saison = :saison
         WHERE {' AND '.join(conditions)}
         ORDER BY c.cap_hit DESC NULLS LAST, p.player_name ASC
