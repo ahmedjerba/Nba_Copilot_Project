@@ -24,9 +24,11 @@ with col_a:
             with st.spinner("Optimisation CP-SAT..."):
                 mr = httpx.post(f"{API_URL}/moves/suggest", json={"team_id": tid, "saison": saison, "top_n": top_n}, timeout=30.0)
             if mr.status_code == 200:
-                moves = mr.json().get("moves", [])
+                moves = mr.json().get("top_moves", [])
+                if not moves:
+                    st.info("Aucun mouvement suggéré pour cette équipe.")
                 for m in moves:
-                    st.markdown(f"- **{m['move_type'].upper()}** : {m['summary']} | Δ valeur : `{fmt_m(m.get('value_delta'))}`")
+                    st.markdown(f"- **{m['move_type'].upper()}** : {m['description']} | Δ valeur : `{fmt_m(m.get('value_delta'))}`")
             else:
                 st.error(mr.text)
 
@@ -47,6 +49,7 @@ with col_b:
                 if not packages:
                     st.info("Aucun package légal trouvé pour cette cible.")
                 for idx, pk in enumerate(packages, 1):
-                    st.success(f"**Package {idx}** : {pk.get('summary')} | Δ valeur : {fmt_m(pk.get('value_delta'))}")
+                    desc = pk.get("move", {}).get("description") or "Package de trade"
+                    st.success(f"**Package {idx}** ({pk.get('status', '').upper()}) : {desc} | Δ valeur : {fmt_m(pk.get('value_delta'))}")
             else:
                 st.error(tr.text)
