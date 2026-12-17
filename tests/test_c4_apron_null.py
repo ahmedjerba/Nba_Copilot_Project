@@ -20,4 +20,4 @@ def test_c4_null_aprons_do_not_crash(saison: str):
         "salary_in": 20_000_000,
     })
     assert chk.success is True
-    assert chk.status == "legal"
+    assert chk.status == "legalje"
