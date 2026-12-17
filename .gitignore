@@ -136,3 +136,6 @@ cython_debug/
 .Trashes
 ehthumbs.db
 Thumbs.db
+
+# PDFs générés par les tests
+tests/*.pdf

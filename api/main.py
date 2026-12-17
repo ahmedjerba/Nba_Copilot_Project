@@ -434,16 +434,20 @@ def evaluate_scenario(scenario_id: int):
         if sc.saison != DEFAULT_SAISON:
             risk_status = "non évalué (saison historique)"
         else:
-            from Composant6.risk_search import search_risk_news
+            from api.adapters.risk_adapter import fetch_player_risks
 
+            any_failed = False
             for p in trade_res.team_a.players_out + trade_res.team_b.players_out:
-                try:
-                    r = search_risk_news(player_id=p.player_id, player_name=p.player_name)
-                    for f in r.flags:
-                        risks.append({"player_name": p.player_name, **f.model_dump()})
-                except Exception:
-                    pass
-            risk_status = f"signaux : {len(risks)} alerte(s)" if risks else "aucun signal trouvé"
+                p_risks, ok = fetch_player_risks(p.player_id, p.player_name)
+                if not ok:
+                    any_failed = True
+                risks.extend(p_risks)
+            if any_failed and not risks:
+                risk_status = "recherche indisponible"
+            elif risks:
+                risk_status = f"signaux : {len(risks)} alerte(s)"
+            else:
+                risk_status = "aucun signal trouvé"
 
         snapshot = trade_res.model_dump()
         snapshot["cap_projection_first"] = cap_first

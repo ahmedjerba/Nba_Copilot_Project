@@ -19,6 +19,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           pip install pytest fastapi httpx
-      - name: Run unit & golden tests
+      - name: Run unit & non-DB tests
+        # Les tests nécessitant PostgreSQL sont exclus en CI sans service DB local
         run: |
           python -m pytest tests/test_auditor.py tests/test_c4_matching_tiers.py -v

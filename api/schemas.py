@@ -73,7 +73,7 @@ class Scenario(BaseModel):
 class ScenarioEvaluation(BaseModel):
     scenario_id: int
     verdict: Literal["OK", "NON", "NON_VERIFIE"]
-    cba_rule: str
+    cba_rule: Optional[str] = None
     rules_not_modeled: list[str] = Field(default_factory=list)
     cap_hit_after: Optional[int] = None
     cap_space_after: Optional[int] = None

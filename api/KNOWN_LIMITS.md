@@ -17,3 +17,7 @@
     - `2023-24` : 128 joueurs absents (ex: Scotty Pippen Jr., Timmy Allen, Vít Krejčí, Killian Hayes, Zavier Simpson)
     - `2024-25` : 124 joueurs absents (ex: Killian Hayes, Marcus Bagley, Damion Baugh, Oshae Brissett, Keion Brooks Jr.)
     - `2025-26` : 137 joueurs absents (ex: Toby Okani, Andersson Garcia, Kennedy Chandler, Lucas Williamson, Julian Reese)
+11. **Coussin de 250 000 $ sous le cap (`Composant4/ruleees.py`)** : `compute_max_receivable` ne l'ajoute pas (`cap=154 647 000`, attendu `44 897 000`, obtenu `44 647 000`, écart `250 000 $`). Erreur conservatrice (peut refuser un trade légal, n'en accepte jamais un illégal).
+12. **Mode bac à sable (`2025-26`)** : données arrêtées au `2026-04-01`, saison `2025-26` terminée.
+13. **Seuil contrat maximal (`0.25` du cap)** : à vérifier (correspond au niveau du contrat maximal le plus bas, 0-6 ans d'expérience).
+14. **Tampon de matching `2024-25`** : `7,5 M$ / 29 M$` dans `cba_2024-25.yaml` vs indexation sur le cap (~7,75 M$) — non vérifié (source officielle non consultée).

@@ -247,6 +247,8 @@ def evaluate_side_legality(
 
 
 def value_players_list(player_ids: list[int], contracts_map: dict[int, dict[str, Any]], saison: str) -> list[dict[str, Any]]:
+    rules, _ = load_rules_with_fallback(saison)
+    salary_cap = int(rules["thresholds"]["salary_cap"])
     results = []
     for pid in player_ids:
         c = contracts_map.get(pid, {})
@@ -254,7 +256,8 @@ def value_players_list(player_ids: list[int], contracts_map: dict[int, dict[str,
         cap_hit = int(c.get("cap_hit") if c.get("cap_hit") is not None else (val.cap_hit or 0))
         surplus = (val.valeur_dollars - cap_hit) if val.valeur_dollars is not None else None
         sig = val.signal
-        if sig and ("SOUS-PAYÉ" in sig or "SUR-PAYÉ" in sig) and cap_hit >= 38_000_000:
+        # 0.25 correspond au niveau du contrat maximal le plus bas (0-6 ans d'expérience)
+        if sig and ("SOUS-PAYÉ" in sig or "SUR-PAYÉ" in sig) and salary_cap > 0 and (cap_hit / salary_cap) >= 0.25:
             sig = f"{sig} (plafond de marché : surplus potentiellement sous-estimé)"
         results.append({
             "player_id": pid,
