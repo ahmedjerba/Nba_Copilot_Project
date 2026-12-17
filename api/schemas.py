@@ -174,6 +174,8 @@ class TradeEvaluateResponse(BaseModel):
 class TradeFixRequest(BaseModel):
     team_a: str | int
     team_b: str | int
+    players_a: list[int] = Field(default_factory=list)
+    players_b: list[int] = Field(default_factory=list)
     saison: str = Field(default="2025-26", pattern=r"^\d{4}-\d{2}$")
     n_solutions: int = Field(default=3, ge=1, le=3)
 

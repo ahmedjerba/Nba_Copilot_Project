@@ -123,7 +123,7 @@ def _resolve_team_id(team: str | int) -> int:
     return int(row[0])
 
 
-def _build_move_verdict(out: CheckMoveOutput, has_picks: bool = False) -> tuple[str, str, list[str]]:
+def _build_move_verdict(out: CheckMoveOutput, has_picks: bool = False, saison: str = DEFAULT_SAISON) -> tuple[str, str, list[str]]:
     rules_not_modeled = list(_BASE_RULES_NOT_MODELED)
     if has_picks:
         rules_not_modeled.append("draft_picks_protections_valuation")
@@ -131,8 +131,12 @@ def _build_move_verdict(out: CheckMoveOutput, has_picks: bool = False) -> tuple[
     if not out.success:
         return "NON_VERIFIE", out.error or "Erreur de validation CBA", rules_not_modeled
     if out.status == "legal":
-        return "OK", "CBA 2023-29 : toutes les règles modélisées sont respectées", rules_not_modeled
+        if saison == "2022-23":
+            return "OK", "CBA 2022-23 (cba_2022-23.yaml) : règles modélisées respectées (aprons non applicables cette saison)", rules_not_modeled
+        return "OK", f"CBA {saison} (cba_{saison}.yaml) : toutes les règles modélisées sont respectées", rules_not_modeled
     cba_rule = f"{out.blocking_rule}: {out.blocking_reason}" if out.blocking_rule else (out.blocking_reason or "Règle CBA bloquante")
+    if "NON_VERIFIE" in cba_rule:
+        return "NON_VERIFIE", cba_rule, rules_not_modeled
     return "NON", cba_rule, rules_not_modeled
 
 
@@ -152,7 +156,7 @@ def get_team_state(team: str, saison: str = Query(default=DEFAULT_SAISON, patter
 def check_move(payload: CheckMoveInput):
     out = tool_check_move(payload.model_dump())
     verdict, cba_rule, rules_not_modeled = _build_move_verdict(
-        out, has_picks=bool(payload.picks_in or payload.picks_out)
+        out, has_picks=bool(payload.picks_in or payload.picks_out), saison=payload.saison
     )
     if not out.success:
         raise HTTPException(status_code=400, detail=out.error or "Input move invalide")
@@ -737,7 +741,14 @@ def fix_trade(payload: TradeFixRequest):
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
 
-    alts, msg = fix_illegal_trade(tid_a, tid_b, payload.saison, n_solutions=payload.n_solutions)
+    alts, msg = fix_illegal_trade(
+        tid_a,
+        tid_b,
+        payload.saison,
+        n_solutions=payload.n_solutions,
+        players_a=payload.players_a or None,
+        players_b=payload.players_b or None,
+    )
     return TradeFixResponse(
         saison=payload.saison,
         verdict="OK" if any(a["legal_both"] for a in alts) else "NON",

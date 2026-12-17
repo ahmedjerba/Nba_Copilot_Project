@@ -272,15 +272,31 @@ def value_players_list(player_ids: list[int], contracts_map: dict[int, dict[str,
     return results
 
 
-def fix_illegal_trade(team_a_id: int, team_b_id: int, saison: str, n_solutions: int = 3) -> tuple[list[dict[str, Any]], str | None]:
+def fix_illegal_trade(
+    team_a_id: int,
+    team_b_id: int,
+    saison: str,
+    n_solutions: int = 3,
+    players_a: list[int] | None = None,
+    players_b: list[int] | None = None,
+) -> tuple[list[dict[str, Any]], str | None]:
     moves = propose_trades_with_team(
         team_id=team_a_id,
         partner_team_id=team_b_id,
         saison=saison,
-        n_solutions=n_solutions,
+        n_solutions=max(n_solutions * 3, 10),
     )
+    req_a = set(players_a or [])
+    req_b = set(players_b or [])
+
     all_alts = []
-    for m in moves[:n_solutions]:
+    for m in moves:
+        out_ids = {c.player_id for c in m.move.players_out}
+        in_ids = {c.player_id for c in m.move.players_in}
+        if req_a and not req_a.issubset(out_ids):
+            continue
+        if req_b and not req_b.issubset(in_ids):
+            continue
         p_out = [{"player_id": c.player_id, "player_name": c.player_name, "team_id": c.team_id, "cap_hit": c.cap_hit, "base_salary": c.base_salary, "years_remaining": c.years_remaining} for c in m.move.players_out]
         p_in = [{"player_id": c.player_id, "player_name": c.player_name, "team_id": c.team_id, "cap_hit": c.cap_hit, "base_salary": c.base_salary, "years_remaining": c.years_remaining} for c in m.move.players_in]
         leg_a = evaluate_side_legality(team_a_id, saison, p_out, p_in)
@@ -297,8 +313,13 @@ def fix_illegal_trade(team_a_id: int, team_b_id: int, saison: str, n_solutions: 
             "verdict_team_b": leg_b["verdict"],
             "legal_both": legal_both,
         })
+        if len(all_alts) >= n_solutions and legal_both:
+            break
 
-    both_ok = [a for a in all_alts if a["legal_both"]]
+    if not all_alts and (req_a or req_b):
+        return [], "Aucune solution trouvée incluant les joueurs sélectionnés dans le pool CP-SAT."
+
+    both_ok = [a for a in all_alts if a["legal_both"]][:n_solutions]
     if both_ok:
         return both_ok, None
-    return all_alts, "Aucune solution bilatérale (équipes A et B au-dessus du premier apron : salaires entrants = sortants requis). Troisième équipe nécessaire."
+    return all_alts[:n_solutions], "Aucune solution bilatérale (équipes A et B au-dessus du premier apron : salaires entrants = sortants requis). Troisième équipe nécessaire."
