@@ -20,6 +20,12 @@ Un Front Office NBA opère sous **triple contrainte** :
 
 **NBA Front-Office Copilot** unifie ces trois dimensions dans une architecture modulaire, testée sur des trades historiques réels et exposée via une API FastAPI et une interface Streamlit « Salle de Décision ».
 
+### ✨ Ce qui distingue ce projet
+- **Zéro hallucination numérique** : l'agent LangGraph et le générateur de mémo PDF s'appuient sur un auditeur déterministe (`auditor.py`) qui vérifie chaque montant et URL contre les sorties brutes des outils.
+- **Règles CBA exactes et versionnées** : les seuils (`cap`, `tax`, `first_apron`, `second_apron`, tranches de *salary matching*) sont lus dynamiquement depuis des fichiers YAML par saison (`2021-22` → `2025-26`).
+- **Traçabilité de bout en bout** : chaque évaluation et chaque mémo PDF consigne la source des salaires (`fixture`, `db`, `override`), la date du snapshot et l'état de l'équipe.
+- **Architecture découplée** : le cœur mathématique (`Composant3`–`5`) est strictement séparé de la couche d'exposition (`api/` FastAPI) et de l'interface (`app/` Streamlit).
+
 ---
 
 ## 🏗️ Architecture Technique
@@ -35,7 +41,7 @@ flowchart TB
     subgraph Core["2. Cœur Mathématique & Règles"]
         C3["Composant 3<br/>Valorisation ML<br/>Surplus + [P10, P90]"]
         C4["Composant 4<br/>Moteur CBA (YAML) +<br/>Optimiseur CP-SAT (OR-Tools)"]
-        C5["Composant 5<br/>Comparables & Rôles<br/>PCA + Cosinus + HDBSCAN"]
+        C5["Composant 5<br/>Comparables & Rôles<br/>UMAP + Cosinus + HDBSCAN"]
         C2 --> C3
         C2 --> C5
         C3 --> C4
@@ -63,6 +69,7 @@ flowchart TB
 - **Point-in-time & versioning** : séparation stricte des saisons (`2021-22` à `2025-26`) pour éviter toute fuite de données (*data leakage*).
 
 ### 2. Valorisation Contractuelle & Incertitude (`Composant3/`)
+- **Modèles (`market_v2` & `hedonic_value_model`)** : régression régularisée (**Ridge / ElasticNet**) et **LightGBM**, avec estimation de l'incertitude par **régression quantile / bootstrap** ($[P_{10}, P_{90}]$).
 - **Cible** : estimation de la valeur marchande annuelle $\hat{V}_i$ et du **surplus net** :
   $$\text{Surplus}_i = \hat{V}_i - \text{CapHit}_i$$
 - **Quantification de l'incertitude** : intervalles $[P_{10}, P_{90}]$ exposés dans toute l'application et propagés de façon conservatrice lors de l'agrégation multi-joueurs.
@@ -79,9 +86,9 @@ flowchart TB
   - **Contrainte bilatérale** côté équipe partenaire et bornes d'effectif ($14 \le N_{\text{roster}} \le 15$).
 
 ### 4. Comparables & Clustering de Rôles (`Composant5/`)
-- **Réduction de dimension** : **PCA** sur les vecteurs statistiques normalisés.
-- **Similarité** : distance **cosinus** dans l'espace latent pour trouver les profils les plus proches (globaux ou à âge équivalent, en excluant le joueur lui-même avant troncature).
-- **Clustering** : **HDBSCAN** pour identifier les archétypes de rôles sans fixer arbitrairement le nombre de clusters.
+- **Réduction de dimension** : **UMAP** (`c5_umap.pkl`) sur les vecteurs statistiques normalisés.
+- **Similarité** : distance **cosinus** dans l'espace des features pour trouver les profils les plus proches (globaux ou à âge équivalent, en excluant le joueur lui-même avant troncature).
+- **Clustering** : **HDBSCAN** (`c5_clusterer.pkl`) avec *soft assignment* pour identifier les archétypes de rôles sans fixer arbitrairement le nombre de clusters.
 
 ### 5. Agent Copilote & Auditeur Déterministe (`Composant6/`)
 - **Orchestration** : graphe d'états **LangGraph** (Planificateur $\rightarrow$ Outils $\rightarrow$ Synthétiseur $\rightarrow$ Auditeur).
@@ -126,7 +133,7 @@ nba_copilot/
 ├── Composant2/          # Feature engineering (/100 poss., shrinkage, âge)
 ├── Composant3/          # Modèles de valorisation & intervalles P10/P90
 ├── Composant4/          # Moteur CBA (YAML 2021-26) & optimiseur CP-SAT
-├── Composant5/          # Comparables (PCA + cosinus) & rôles (HDBSCAN)
+├── Composant5/          # Comparables (cosinus) & rôles (UMAP + HDBSCAN)
 ├── Composant6/          # Agent copilote LangGraph & auditeur déterministe
 ├── api/                 # Backend FastAPI, adaptateurs, schémas & mémo PDF
 ├── app/                 # Frontend Streamlit « Salle de Décision » (9 pages)
